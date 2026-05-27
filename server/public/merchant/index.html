@@ -1,0 +1,69 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>口碑竞猜游戏 - 商家端</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: {
+        bg:'#0f1219', card:'#171b27', border:'#252a36',
+        txt:'#e8eaed', txt2:'#8c909f', txt3:'#424754',
+        brand:'#F0B90B', up:'#02C076', down:'#F6465D', info:'#4d8eff'
+      }}}
+    }
+  </script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#0f1219; color:#e8eaed; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+    ::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:#171b27; } ::-webkit-scrollbar-thumb { background:#252a36; border-radius:3px; }
+    .fade-in { animation: fadeIn .3s ease; } @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    .sidebar-item { padding:12px 20px; border-left:3px solid transparent; cursor:pointer; transition:all .15s; font-size:14px; }
+    .sidebar-item:hover,.sidebar-item.active { background:rgba(240,185,11,.08); border-left-color:#F0B90B; color:#F0B90B; }
+    .btn { padding:7px 16px; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; border:none; }
+    .btn-brand { background:#F0B90B; color:#0f1219; } .btn-brand:hover { background:#d4a30a; }
+    .btn-green { background:rgba(2,192,118,.15); color:#02C076; border:1px solid rgba(2,192,118,.3); }
+    .btn-red { background:rgba(246,70,93,.15); color:#F6465D; border:1px solid rgba(246,70,93,.3); }
+    .btn-blue { background:rgba(77,142,255,.15); color:#4d8eff; border:1px solid rgba(77,142,255,.3); }
+    .btn-gray { background:rgba(140,144,159,.15); color:#8c909f; border:1px solid rgba(140,144,159,.3); }
+    .tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; }
+    .tag-green { background:rgba(2,192,118,.15); color:#02C076; }
+    .tag-red { background:rgba(246,70,93,.15); color:#F6465D; }
+    .tag-yellow { background:rgba(240,185,11,.15); color:#F0B90B; }
+    .tag-blue { background:rgba(77,142,255,.15); color:#4d8eff; }
+    .tag-gray { background:rgba(140,144,159,.15); color:#8c909f; }
+    .toast { position:fixed; top:20px; right:20px; z-index:9999; padding:12px 20px; border-radius:8px; font-size:14px; animation:slideIn .3s ease; }
+    .toast-success { background:rgba(2,192,118,.9); color:#fff; }
+    .toast-error { background:rgba(246,70,93,.9); color:#fff; }
+    .toast-info { background:rgba(77,142,255,.9); color:#fff; }
+    @keyframes slideIn { from{transform:translateX(100px);opacity:0} to{transform:translateX(0);opacity:1} }
+    input,select,textarea { background:#0f1219; border:1px solid #252a36; border-radius:6px; padding:9px 12px; color:#e8eaed; font-size:14px; outline:none; width:100%; }
+    input:focus,select:focus,textarea:focus { border-color:#F0B90B; }
+    textarea { resize:vertical; min-height:80px; }
+    table { width:100%; border-collapse:collapse; }
+    th { text-align:left; padding:10px 12px; font-size:12px; color:#8c909f; font-weight:500; border-bottom:1px solid #252a36; }
+    td { padding:10px 12px; border-bottom:1px solid #1e222e; font-size:13px; }
+    tr:hover td { background:rgba(255,255,255,.02); }
+    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); z-index:100; display:flex; align-items:center; justify-content:center; }
+    /* 移动端侧边栏 */
+    .sidebar { position:fixed; left:0; top:0; bottom:0; z-index:200; transform:translateX(-100%); transition:transform .3s ease; }
+    .sidebar.open { transform:translateX(0); }
+    .sidebar-backdrop { position:fixed; inset:0; z-index:199; background:rgba(0,0,0,.5); display:none; }
+    .sidebar-backdrop.show { display:block; }
+    @media (min-width:768px) {
+      .sidebar { position:static; transform:none; }
+      .sidebar-backdrop { display:none !important; }
+      .mobile-header { display:none !important; }
+    }
+    .mobile-header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:#131720; border-bottom:1px solid #252a36; position:sticky; top:0; z-index:50; }
+    .hamburger { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:8px; cursor:pointer; background:rgba(255,255,255,.05); border:1px solid #252a36; color:#e8eaed; font-size:18px; }
+    @media (min-width:768px) { .hamburger { display:none; } }
+  </style>
+</head>
+<body>
+<div id="app"></div>
+<script src="merchant-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>口碑账本 - 完整联动原型</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+tailwind.config = {
+  theme: { extend: { colors: {
+    'bg':'#0e131e','bg2':'#171b27','card':'#1b202b','card2':'#252a36','card3':'#303541',
+    'bdr':'#424754','txt':'#dee2f2','txt2':'#8c909f','txt3':'#b9c8de',
+    'blue':'#adc6ff','blue2':'#4d8eff',
+    'up':'#02C076','dn':'#F6465D','gold':'#F59E0B','warn':'#F0B90B'
+  } } }
+}
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;margin:0;padding:0}
+body{background:#0e131e;color:#dee2f2;font-family:'PingFang SC','Microsoft YaHei','Plus Jakarta Sans',sans-serif;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#171b27}::-webkit-scrollbar-thumb{background:#424754;border-radius:2px}
+.hide-scroll::-webkit-scrollbar{display:none}.hide-scroll{-ms-overflow-style:none;scrollbar-width:none}
+
+/* 页面容器 */
+.page{display:none;max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:80px}
+.page.active{display:block}
+
+/* 底部导航 */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:640px;z-index:50;background:rgba(23,27,39,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid rgba(66,71,84,.3);box-shadow:0 -4px 20px rgba(0,0,0,.4);display:flex;justify-content:space-around;align-items:center;height:68px;padding-bottom:env(safe-area-inset-bottom)}
+.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 12px;cursor:pointer;transition:all .15s;border-radius:12px;min-width:56px}
+.nav-item.active{color:#adc6ff}
+.nav-item:not(.active){color:#8c909f}
+.nav-item svg{width:22px;height:22px;margin-bottom:3px}
+.nav-item span{font-size:10px;font-weight:700;letter-spacing:.5px}
+
+/* 顶部栏 */
+.top-bar{position:sticky;top:0;z-index:50;height:52px;background:rgba(27,32,43,.85);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(66,71,84,.1)}
+
+/* 搜索框 */
+.search-box{background:#171b27;border:1px solid rgba(66,71,84,.15);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.search-box input{background:none;border:none;outline:none;color:#dee2f2;font-size:14px;width:100%;font-family:inherit}
+.search-box input::placeholder{color:#8c909f}
+
+/* 轮播卡片 */
+.featured-card{min-width:280px;background:#171b27;border:1px solid rgba(66,71,84,.15);border-radius:14px;padding:18px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.featured-card:hover{background:#1b202b;border-color:rgba(66,71,84,.3)}
+.featured-card .glow{position:absolute;top:-20px;right:-20px;width:100px;height:100px;border-radius:50%;filter:blur(40px);opacity:.08}
+
+/* 迷你柱状图 */
+.mini-bars{display:flex;align-items:flex-end;gap:3px;height:36px}
+.mini-bar{width:4px;border-radius:2px 2px 0 0;transition:height .3s}
+
+/* 商家列表行 */
+.merchant-row{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.merchant-row:hover{background:#1b202b;border-color:rgba(66,71,84,.1)}
+
+/* Tab切换 */
+.tab-switch{display:flex;background:#0e131e;border-radius:10px;padding:3px;gap:2px}
+.tab-btn{flex:1;padding:8px 0;text-align:center;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;border:none;background:none;color:#8c909f;white-space:nowrap}
+.tab-btn.active{background:#1b202b;color:#dee2f2;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+/* 快捷按钮 */
+.quick-btn{border-radius:14px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:108px;cursor:pointer;transition:transform .15s;position:relative;overflow:hidden}
+.quick-btn:active{transform:scale(.96)}
+
+/* 认证标 */
+.verify-badge{display:inline-flex;align-items:center;gap:3px;background:#252a36;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;color:#adc6ff;border:1px solid rgba(77,142,255,.2)}
+
+/* 冷启动横幅 */
+.cold-banner{background:linear-gradient(90deg,#92400E,#B45309);color:#FEF3C7;padding:8px 16px;text-align:center;font-size:13px}
+
+/* 详情页样式 */
+.period-btn{padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;border:none;background:none;color:#8c909f}
+.period-btn.active{background:#4d8eff;color:#fff}
+.lev-btn{padding:6px 12px;font-size:12px;border-radius:6px;cursor:pointer;border:1px solid #424754;background:#1b202b;color:#8c909f;transition:all .2s;min-height:34px;font-weight:600}
+.lev-btn.active{border-color:#4d8eff;color:#4d8eff;background:rgba(77,142,255,.1)}
+.inp{background:#171b27;border:1px solid #424754;border-radius:8px;padding:10px 12px;color:#dee2f2;font-size:14px;width:100%;outline:none;transition:border-color .2s;font-family:inherit}
+.inp:focus{border-color:#4d8eff}
+.ob-row{display:flex;align-items:center;gap:4px;padding:3px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.ob-price{width:70px;text-align:right}
+.ob-qty{width:55px;text-align:right;color:#8c909f}
+.ob-bar-wrap{flex:1;height:16px;position:relative;border-radius:2px;overflow:hidden}
+.ob-bar{position:absolute;top:0;height:100%;border-radius:2px}
+.ob-bar.ask{right:0;background:rgba(246,70,93,.2)}
+.ob-bar.bid{left:0;background:rgba(2,192,118,.2)}
+.pct-btn{flex:1;padding:6px 0;background:#171b27;color:#8c909f;border:1px solid #424754;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;transition:all .15s}
+.pct-btn:hover{color:#4d8eff;border-color:#4d8eff}
+.trade-btn{flex:1;padding:14px 0;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:all .15s;letter-spacing:1px}
+.trade-btn:active{transform:scale(.97)}
+.trade-btn.long{background:#02C076;color:#fff}
+.trade-btn.short{background:#F6465D;color:#fff}
+.bottom-action{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:640px;z-index:40;background:rgba(23,27,39,.95);backdrop-filter:blur(20px);border-top:1px solid rgba(66,71,84,.15);padding:12px 16px;padding-bottom:max(12px, env(safe-area-inset-bottom))}
+
+/* 奖励页样式 */
+.chip-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(240,185,11,.1);color:#F0B90B;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.level-bar{height:6px;border-radius:3px;background:#0e131e;overflow:hidden}
+.level-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#F0B90B,#FFD700);transition:width .3s}
+.coupon-card{background:linear-gradient(135deg,#1c2130 0%,#252a3a 100%);border:1px solid rgba(240,185,11,.15);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+.coupon-card::after{content:'';position:absolute;top:-10px;right:-10px;width:50px;height:50px;background:rgba(240,185,11,.05);border-radius:50%}
+.prize-tier{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:10px;cursor:pointer;transition:all .15s;flex:1}
+.prize-tier:hover{transform:translateY(-2px)}
+.menu-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(66,71,84,.1);cursor:pointer;transition:background .15s}
+.menu-row:hover{background:rgba(77,142,255,.03)}
+.menu-row:last-child{border-bottom:none}
+
+/* Toast弹窗 */
+.toast-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none}
+.toast-box{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(23,27,39,.98);border:1px solid rgba(66,71,84,.3);border-radius:14px;padding:28px 36px;text-align:center;z-index:201;min-width:280px;backdrop-filter:blur(10px);display:none}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- 页面1：首页（市场）                                           -->
+<!-- ============================================================ -->
+<div id="page-home" class="page active">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-2 cursor-pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span class="text-txt2 text-sm font-medium">广东·深圳</span>
+    </div>
+    <h1 class="text-lg font-extrabold tracking-tight text-txt">口碑账本</h1>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div class="cold-banner">⚠️ 冷启动模式：市场活跃用户不足，交易对价格影响受限（±0.1%）</div>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="搜索商家名称...">
+    </div>
+  </div>
+
+  <!-- 焦点商家轮播 -->
+  <div style="padding:16px 0 0">
+    <div style="padding:0 20px 12px;display:flex;justify-content:space-between;align-items:baseline">
+      <h2 class="text-lg font-bold text-txt">焦点商家</h2>
+      <span class="text-xs text-txt2 font-medium tracking-wider">TOP MOVERS</span>
+    </div>
+    <div class="flex overflow-x-auto hide-scroll gap-4" style="padding:0 16px 4px">
+      <div class="featured-card" onclick="goDetail('老王烧烤',8520.30,4.2)">
+        <div class="glow" style="background:#02C076"></div>
+        <div class="flex justify-between items-start mb-3 relative z-10">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base text-txt">老王烧烤</h3>
+              <div class="verify-badge" style="padding:1px 6px;font-size:9px"><svg width="8" height="8" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+            </div>
+            <span class="text-xs text-txt2 mt-1 block">福田区 · 夜宵</span>
+          </div>
+          <div style="background:#252a36;padding:4px 10px;border-radius:8px;text-align:right">
+            <div class="text-up font-bold text-sm">+12.4%</div>
+            <div class="text-txt2" style="font-size:10px">今日口碑</div>
+          </div>
+        </div>
+        <div class="mini-bars mt-2">
+          <div class="mini-bar bg-up" style="height:30%"></div><div class="mini-bar bg-up" style="height:50%"></div><div class="mini-bar bg-dn" style="height:20%"></div><div class="mini-bar bg-up" style="height:70%"></div><div class="mini-bar bg-up" style="height:90%"></div><div class="mini-bar bg-dn" style="height:40%"></div><div class="mini-bar bg-up" style="height:95%"></div>
+        </div>
+      </div>
+      <div class="featured-card" onclick="goDetail('林记粉面',7800.50,-3.2)">
+        <div class="glow" style="background:#F6465D"></div>
+        <div class="flex justify-between items-start mb-3 relative z-10">
+          <div>
+            <div class="flex items-center gap-2"><h3 class="font-bold text-base text-txt">林记粉面</h3></div>
+            <span class="text-xs text-txt2 mt-1 block">南山区 · 快餐</span>
+          </div>
+          <div style="background:#252a36;padding:4px 10px;border-radius:8px;text-align:right">
+            <div class="text-dn font-bold text-sm">-3.2%</div>
+            <div class="text-txt2" style="font-size:10px">今日口碑</div>
+          </div>
+        </div>
+        <div class="mini-bars mt-2">
+          <div class="mini-bar bg-up" style="height:60%"></div><div class="mini-bar bg-up" style="height:40%"></div><div class="mini-bar bg-dn" style="height:70%"></div><div class="mini-bar bg-dn" style="height:55%"></div><div class="mini-bar bg-dn" style="height:80%"></div><div class="mini-bar bg-up" style="height:30%"></div><div class="mini-bar bg-dn" style="height:50%"></div>
+        </div>
+      </div>
+      <div class="featured-card" onclick="goDetail('星空清吧',9100.80,5.8)">
+        <div class="glow" style="background:#02C076"></div>
+        <div class="flex justify-between items-start mb-3 relative z-10">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base text-txt">星空清吧</h3>
+              <div class="verify-badge" style="padding:1px 6px;font-size:9px"><svg width="8" height="8" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+            </div>
+            <span class="text-xs text-txt2 mt-1 block">罗湖区 · 清吧</span>
+          </div>
+          <div style="background:#252a36;padding:4px 10px;border-radius:8px;text-align:right">
+            <div class="text-up font-bold text-sm">+5.8%</div>
+            <div class="text-txt2" style="font-size:10px">今日口碑</div>
+          </div>
+        </div>
+        <div class="mini-bars mt-2">
+          <div class="mini-bar bg-dn" style="height:25%"></div><div class="mini-bar bg-up" style="height:45%"></div><div class="mini-bar bg-up" style="height:60%"></div><div class="mini-bar bg-dn" style="height:35%"></div><div class="mini-bar bg-up" style="height:75%"></div><div class="mini-bar bg-up" style="height:55%"></div><div class="mini-bar bg-up" style="height:85%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 快捷操作 -->
+  <div style="padding:16px 16px 0">
+    <div class="grid grid-cols-2 gap-4">
+      <button class="quick-btn" style="background:linear-gradient(135deg,#4d8eff,#3b6fd4);color:#fff" onclick="showToast('创建商家','功能开发中')">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <div style="margin-top:auto"><span class="block font-bold text-sm">创建商家</span><span style="font-size:10px;opacity:.8">登记新节点</span></div>
+      </button>
+      <button class="quick-btn" style="background:#303541;border:1px solid rgba(66,71,84,.2);color:#dee2f2" onclick="showToast('商家认证','功能开发中')">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#adc6ff" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div style="margin-top:auto"><span class="block font-bold text-sm">商家认证</span><span class="text-txt2" style="font-size:10px">获取蓝V标识</span></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- 商家分类列表 -->
+  <div style="padding:20px 16px 0">
+    <div style="background:#171b27;border-radius:16px;padding:4px 8px 16px">
+      <div class="tab-switch" style="margin:8px 8px 12px">
+        <button class="tab-btn active" onclick="this.classList.add('active');this.nextElementSibling.classList.remove('active')">认证商家</button>
+        <button class="tab-btn" onclick="this.classList.add('active');this.previousElementSibling.classList.remove('active')">玩家自建</button>
+      </div>
+
+      <div class="merchant-row" onclick="goDetail('陈记茶餐厅',8680.20,5.8)">
+        <div class="flex items-center gap-3">
+          <div style="width:40px;height:40px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#adc6ff;border:1px solid rgba(66,71,84,.2)">陈</div>
+          <div>
+            <div class="flex items-center gap-1.5"><span class="font-bold text-sm text-txt">陈记茶餐厅</span><div class="verify-badge" style="padding:1px 5px;font-size:9px"><svg width="8" height="8" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div>
+            <span style="font-size:10px;color:#8c909f">评分: 4.8 | 评价: 1.2k</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="mini-bars" style="height:20px;gap:2px"><div class="mini-bar bg-up" style="width:3px;height:30%"></div><div class="mini-bar bg-up" style="width:3px;height:50%"></div><div class="mini-bar bg-dn" style="width:3px;height:80%"></div><div class="mini-bar bg-up" style="width:3px;height:60%"></div><div class="mini-bar bg-up" style="width:3px;height:100%"></div></div>
+          <div style="width:56px;text-align:right"><span class="text-up font-bold text-sm">+5.8%</span></div>
+        </div>
+      </div>
+
+      <div class="merchant-row" onclick="goDetail('张大妈水饺',6500.00,-1.2)">
+        <div class="flex items-center gap-3">
+          <div style="width:40px;height:40px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#8c909f;border:1px solid rgba(66,71,84,.2)">张</div>
+          <div>
+            <div class="flex items-center gap-1.5"><span class="font-bold text-sm text-txt">张大妈水饺</span><div class="verify-badge" style="padding:1px 5px;font-size:9px"><svg width="8" height="8" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div>
+            <span style="font-size:10px;color:#8c909f">评分: 4.2 | 评价: 890</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="mini-bars" style="height:20px;gap:2px"><div class="mini-bar bg-up" style="width:3px;height:60%"></div><div class="mini-bar bg-dn" style="width:3px;height:40%"></div><div class="mini-bar bg-dn" style="width:3px;height:70%"></div><div class="mini-bar bg-up" style="width:3px;height:35%"></div><div class="mini-bar bg-dn" style="width:3px;height:55%"></div></div>
+          <div style="width:56px;text-align:right"><span class="text-dn font-bold text-sm">-1.2%</span></div>
+        </div>
+      </div>
+
+      <div class="merchant-row" onclick="goDetail('星空清吧',9100.80,2.1)">
+        <div class="flex items-center gap-3">
+          <div style="width:40px;height:40px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#adc6ff;border:1px solid rgba(66,71,84,.2)">星</div>
+          <div>
+            <div class="flex items-center gap-1.5"><span class="font-bold text-sm text-txt">星空清吧</span><div class="verify-badge" style="padding:1px 5px;font-size:9px"><svg width="8" height="8" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div>
+            <span style="font-size:10px;color:#8c909f">评分: 4.9 | 评价: 2.1k</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="mini-bars" style="height:20px;gap:2px"><div class="mini-bar bg-dn" style="width:3px;height:25%"></div><div class="mini-bar bg-up" style="width:3px;height:45%"></div><div class="mini-bar bg-up" style="width:3px;height:75%"></div><div class="mini-bar bg-up" style="width:3px;height:55%"></div><div class="mini-bar bg-up" style="width:3px;height:90%"></div></div>
+          <div style="width:56px;text-align:right"><span class="text-up font-bold text-sm">+2.1%</span></div>
+        </div>
+      </div>
+
+      <div style="padding:8px 12px 0;text-align:center">
+        <button style="background:none;border:1px solid rgba(66,71,84,.3);color:#8c909f;padding:8px 24px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600">查看更多 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面2：商家详情                                               -->
+<!-- ============================================================ -->
+<div id="page-detail" class="page">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-3">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="goHome()"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" onclick="goMerchant()">
+        <span class="font-bold text-base text-txt" id="detailName">老王烧烤</span>
+        <div class="verify-badge" style="padding:1px 6px;font-size:10px"><svg width="10" height="10" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+    </div>
+  </div>
+
+  <!-- 核心数据区 -->
+  <div style="padding:12px 16px;background:#171b27;border-bottom:1px solid rgba(66,71,84,.1)">
+    <div class="flex justify-between items-start">
+      <div>
+        <div class="text-txt2 text-xs font-medium mb-1" id="detailLabel">老王烧烤 口碑指数</div>
+        <div class="flex items-baseline gap-2">
+          <span class="font-extrabold text-3xl tracking-tighter text-txt" id="detailPrice">8,452.30</span>
+          <span class="text-up font-bold text-base flex items-center bg-up/10 px-2 py-0.5 rounded-full" id="detailChange">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            +4.2%
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-4 mt-3 pt-3" style="border-top:1px solid rgba(66,71,84,.2)">
+      <div><p class="text-txt2" style="font-size:10px">24h 最高</p><p class="font-bold text-sm text-txt" id="detailHigh">8,510.00</p></div>
+      <div><p class="text-txt2" style="font-size:10px">24h 最低</p><p class="font-bold text-sm text-txt" id="detailLow">8,120.45</p></div>
+      <div><p class="text-txt2" style="font-size:10px">互动量</p><p class="font-bold text-sm text-txt">12.4K</p></div>
+    </div>
+  </div>
+
+  <!-- 标签导航 -->
+  <div class="flex overflow-x-auto hide-scroll gap-2" style="padding:12px 16px 8px">
+    <button class="tab-btn active">口碑走势</button>
+    <button class="tab-btn">用户评价</button>
+    <button class="tab-btn">商家权益 <span style="background:#02C076;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">HOT</span></button>
+  </div>
+
+  <!-- 周期切换 -->
+  <div class="flex gap-1" style="padding:0 16px 8px">
+    <button class="period-btn">实时</button><button class="period-btn">1H</button><button class="period-btn active">1天</button><button class="period-btn">7天</button><button class="period-btn">更多</button>
+  </div>
+
+  <!-- K线图 -->
+  <div style="padding:0 16px">
+    <div id="klineChart" style="width:100%;height:260px;background:#171b27;border-radius:12px;border:1px solid rgba(66,71,84,.1)"></div>
+  </div>
+
+  <!-- 交易面板 + 盘口 -->
+  <div class="md:flex md:gap-4" style="padding:12px 16px 0">
+    <div class="md:flex-1 mb-4 md:mb-0">
+      <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+        <div class="text-txt2 text-xs font-semibold mb-3 uppercase tracking-wider">开仓交易</div>
+        <div class="mb-3">
+          <label class="text-txt2 text-xs mb-2 block">杠杆倍数</label>
+          <div class="flex gap-2">
+            <button class="lev-btn">1x</button><button class="lev-btn">5x</button><button class="lev-btn active">10x</button><button class="lev-btn">20x</button><button class="lev-btn">50x</button>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="text-txt2 text-xs mb-2 block">保证金（本金）</label>
+          <div style="position:relative">
+            <input type="number" class="inp" placeholder="输入保证金" value="100" style="padding-right:50px">
+            <span class="text-txt2 text-xs" style="position:absolute;right:12px;top:50%;transform:translateY(-50%)">筹码</span>
+          </div>
+          <div class="flex gap-2 mt-2">
+            <button class="pct-btn">25%</button><button class="pct-btn">50%</button><button class="pct-btn">75%</button><button class="pct-btn">100%</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div style="background:#0e131e;border-radius:8px;padding:10px 12px"><div class="text-txt2" style="font-size:10px">名义金额</div><div class="font-bold text-sm text-txt">1,000</div></div>
+          <div style="background:#0e131e;border-radius:8px;padding:10px 12px"><div class="text-txt2" style="font-size:10px">预估爆仓价</div><div class="font-bold text-sm text-dn">7,607.07</div></div>
+        </div>
+        <div class="flex justify-between items-center mb-1 text-xs"><span class="text-txt2">手续费 (0.1%)</span><span class="text-txt3">1.0 筹码</span></div>
+      </div>
+    </div>
+    <div class="md:w-64">
+      <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+        <div class="text-txt2 text-xs font-semibold mb-3 uppercase tracking-wider">盘口深度</div>
+        <div class="ob-row"><span class="ob-price text-dn">8,465</span><span class="ob-qty">23.5</span><div class="ob-bar-wrap"><div class="ob-bar ask" style="width:35%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-dn">8,460</span><span class="ob-qty">18.2</span><div class="ob-bar-wrap"><div class="ob-bar ask" style="width:28%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-dn">8,458</span><span class="ob-qty">31.0</span><div class="ob-bar-wrap"><div class="ob-bar ask" style="width:45%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-dn">8,455</span><span class="ob-qty">15.8</span><div class="ob-bar-wrap"><div class="ob-bar ask" style="width:22%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-dn">8,452</span><span class="ob-qty">42.1</span><div class="ob-bar-wrap"><div class="ob-bar ask" style="width:60%"></div></div></div>
+        <div class="text-center py-2 my-1" style="border-top:1px solid rgba(66,71,84,.15);border-bottom:1px solid rgba(66,71,84,.15)">
+          <span class="text-up font-extrabold text-lg" id="obPrice">8,452.30</span>
+          <span class="text-up text-xs ml-1">+4.2%</span>
+        </div>
+        <div class="ob-row"><span class="ob-price text-up">8,450</span><span class="ob-qty">38.7</span><div class="ob-bar-wrap"><div class="ob-bar bid" style="width:55%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-up">8,448</span><span class="ob-qty">22.3</span><div class="ob-bar-wrap"><div class="ob-bar bid" style="width:32%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-up">8,445</span><span class="ob-qty">45.0</span><div class="ob-bar-wrap"><div class="ob-bar bid" style="width:65%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-up">8,440</span><span class="ob-qty">28.6</span><div class="ob-bar-wrap"><div class="ob-bar bid" style="width:40%"></div></div></div>
+        <div class="ob-row"><span class="ob-price text-up">8,435</span><span class="ob-qty">51.2</span><div class="ob-bar-wrap"><div class="ob-bar bid" style="width:72%"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 持仓列表 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span class="text-txt2 text-xs font-semibold uppercase tracking-wider">当前持仓</span><span class="text-txt2 text-xs">2 笔</span></div>
+      <div style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.15)">
+        <div class="flex justify-between items-center mb-1">
+          <div class="flex items-center gap-2"><span style="background:rgba(2,192,118,.15);color:#02C076;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px">买多 10x</span><span class="text-txt text-sm font-bold">保证金 100</span></div>
+          <span class="text-up font-bold">+23.50 (+2.35%)</span>
+        </div>
+        <div class="flex justify-between items-center text-txt2" style="font-size:11px">
+          <div class="flex gap-4"><span>开仓: 8,420.00</span><span>爆仓: 7,607.07</span><span>名义: 1,000</span></div>
+          <button style="background:rgba(246,70,93,.1);color:#F6465D;border:1px solid rgba(246,70,93,.25);border-radius:6px;padding:3px 12px;font-size:11px;font-weight:700;cursor:pointer" onclick="showToast('平仓确认','确认平仓？盈亏 +23.50 筹码')">平仓</button>
+        </div>
+      </div>
+      <div style="padding:10px 0">
+        <div class="flex justify-between items-center mb-1">
+          <div class="flex items-center gap-2"><span style="background:rgba(246,70,93,.15);color:#F6465D;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px">买空 5x</span><span class="text-txt text-sm font-bold">保证金 200</span></div>
+          <span class="text-dn font-bold">-15.20 (-0.76%)</span>
+        </div>
+        <div class="flex justify-between items-center text-txt2" style="font-size:11px">
+          <div class="flex gap-4"><span>开仓: 8,480.00</span><span>爆仓: 10,176.00</span><span>名义: 1,000</span></div>
+          <button style="background:rgba(246,70,93,.1);color:#F6465D;border:1px solid rgba(246,70,93,.25);border-radius:6px;padding:3px 12px;font-size:11px;font-weight:700;cursor:pointer" onclick="showToast('平仓确认','确认平仓？亏损 -15.20 筹码')">平仓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史交易记录 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span class="text-txt2 text-xs font-semibold uppercase tracking-wider">历史交易记录</span><button style="background:none;border:none;color:#4d8eff;font-size:12px;font-weight:600;cursor:pointer" id="toggleHistory">展开全部 ▼</button></div>
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">累计盈亏</div><div class="text-up font-bold text-sm">+256.80</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">胜率</div><div class="text-txt font-bold text-sm">68%</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">交易次数</div><div class="text-txt font-bold text-sm">25</div></div>
+      </div>
+      <div>
+        <div style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)"><div class="flex justify-between items-center mb-1"><div class="flex items-center gap-2"><span style="background:rgba(2,192,118,.15);color:#02C076;font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px">买多 5x</span><span class="text-txt2" style="font-size:11px">老王烧烤</span></div><span class="text-up font-bold text-sm">+58.50</span></div><div class="flex justify-between text-txt2" style="font-size:10px"><span>开仓 8,320 → 平仓 8,450</span><span>04-21 14:32</span></div></div>
+        <div style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)"><div class="flex justify-between items-center mb-1"><div class="flex items-center gap-2"><span style="background:rgba(246,70,93,.15);color:#F6465D;font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px">买空 10x</span><span class="text-txt2" style="font-size:11px">林记粉面</span></div><span class="text-dn font-bold text-sm">-32.00</span></div><div class="flex justify-between text-txt2" style="font-size:10px"><span>开仓 7,800 → 平仓 7,832</span><span>04-21 11:15</span></div></div>
+        <div style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)"><div class="flex justify-between items-center mb-1"><div class="flex items-center gap-2"><span style="background:rgba(2,192,118,.15);color:#02C076;font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px">买多 20x</span><span class="text-txt2" style="font-size:11px">星空清吧</span></div><span class="text-up font-bold text-sm">+120.00</span></div><div class="flex justify-between text-txt2" style="font-size:10px"><span>开仓 9,100 → 平仓 9,220</span><span>04-20 22:08</span></div></div>
+        <div style="padding:10px 0" id="historyMore" hidden><div class="flex justify-between items-center mb-1"><div class="flex items-center gap-2"><span style="background:rgba(246,70,93,.15);color:#F6465D;font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px">买多 50x</span><span class="text-txt2" style="font-size:11px">张大妈水饺</span><span style="background:rgba(246,70,93,.1);color:#F6465D;font-size:9px;padding:1px 4px;border-radius:3px;font-weight:700">爆仓</span></div><span class="text-dn font-bold text-sm">-50.00</span></div><div class="flex justify-between text-txt2" style="font-size:10px"><span>开仓 6,500 → 爆仓 6,435</span><span>04-20 18:44</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详情页底部留白 -->
+  <div style="height:90px"></div>
+
+  <!-- 底部买多买空 -->
+  <div class="bottom-action" id="detailBottom">
+    <div class="flex gap-3">
+      <button class="trade-btn long" onclick="showToast('开仓确认','买多 10x · 保证金 100 · 名义 1,000')">买多（开涨仓）</button>
+      <button class="trade-btn short" onclick="showToast('开仓确认','买空 10x · 保证金 100 · 名义 1,000')">买空（开跌仓）</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面2.5：商家信息页                                           -->
+<!-- ============================================================ -->
+<div id="page-merchant" class="page">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-3">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="goDetailBack()"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <span class="font-bold text-base text-txt" id="merchantName">老王烧烤</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+    </div>
+  </div>
+
+  <!-- 商家头图 -->
+  <div style="width:100%;height:200px;background:linear-gradient(135deg,#1a1f30 0%,#252a3a 50%,#1a1f30 100%);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
+    <div style="position:absolute;inset:0;background:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22200%22><rect fill=%22%231b202b%22 width=%22400%22 height=%22200%22/><text x=%2250%%22 y=%2250%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-size=%2248%22 fill=%22%23252a36%22>🍢</text></svg>');background-size:cover"></div>
+    <div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#0e131e)"></div>
+    <div style="position:absolute;bottom:12px;left:16px;z-index:1">
+      <div class="flex items-center gap-2">
+        <div style="width:48px;height:48px;background:linear-gradient(135deg,#F0B90B,#FFD700);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid rgba(240,185,11,.3)">🍢</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg text-txt" id="merchantTitle">老王烧烤</span>
+            <div class="verify-badge" style="padding:1px 6px;font-size:9px"><svg width="9" height="9" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+          </div>
+          <div class="text-txt2" style="font-size:11px">福田区华强北 · 夜宵烧烤</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家简介 -->
+  <div style="padding:16px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="text-txt2 text-xs font-semibold uppercase tracking-wider mb-2">商家简介</div>
+      <div style="font-size:13px;line-height:1.7;color:#b9c8de" id="merchantBio">深耕福田十年的老字号烧烤，主打新疆风味烤串和精酿啤酒。每晚8点后还有驻唱表演，周末人流量大，口碑波动也大——适合短线交易选手 🍢🎸</div>
+      <div class="flex items-center gap-3 mt-3 pt-3" style="border-top:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-1 text-txt2" style="font-size:11px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          广东·深圳·福田区
+        </div>
+        <div class="flex items-center gap-1 text-txt2" style="font-size:11px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72"/></svg>
+          0755-8888XXXX
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家图片 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="text-txt2 text-xs font-semibold uppercase tracking-wider mb-3">商家图片</div>
+      <div class="grid grid-cols-3 gap-2">
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🍖</div>
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🍻</div>
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🎸</div>
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🏮</div>
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🍢</div>
+        <div style="aspect-ratio:1;background:#171b27;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#8c909f;cursor:pointer;border:1px dashed rgba(66,71,84,.3)" onclick="showToast('查看更多','功能开发中')">+6张</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎰 商家权益奖池（核心！从奖励页搬到这里） -->
+  <div style="padding:12px 16px 0">
+    <div style="background:linear-gradient(135deg,#1a1f30,#1f2438);border-radius:14px;padding:18px;border:1px solid rgba(240,185,11,.12)">
+      <div class="flex justify-between items-center mb-2">
+        <div>
+          <div style="font-size:15px;font-weight:800">🎰 商家权益奖池</div>
+          <div class="text-txt2" style="font-size:11px;margin-top:2px">商家设置 · 消耗筹码抽取超值权益</div>
+        </div>
+        <span style="background:rgba(240,185,11,.1);color:#F0B90B;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid rgba(240,185,11,.2)">5个等级</span>
+      </div>
+
+      <!-- 奖池等级 -->
+      <div class="flex gap-2 mt-3">
+        <!-- 普通 -->
+        <div class="prize-tier" style="background:rgba(132,142,156,.05);border:1px solid rgba(132,142,156,.1)" onclick="showToast('抽奖确认','消耗 100 筹码抽取普通奖池？')">
+          <div style="font-size:22px">🥉</div>
+          <div style="font-size:11px;font-weight:600">普通</div>
+          <div class="chip-badge">100</div>
+          <div class="text-txt3" style="font-size:9px">9折券</div>
+        </div>
+        <!-- 稀有 -->
+        <div class="prize-tier" style="background:rgba(77,142,255,.05);border:1px solid rgba(77,142,255,.1)" onclick="showToast('抽奖确认','消耗 300 筹码抽取稀有奖池？')">
+          <div style="font-size:22px">🥈</div>
+          <div style="font-size:11px;font-weight:600;color:#4d8eff">稀有</div>
+          <div class="chip-badge">300</div>
+          <div class="text-txt3" style="font-size:9px">8折券</div>
+        </div>
+        <!-- 史诗 -->
+        <div class="prize-tier" style="background:rgba(160,80,255,.05);border:1px solid rgba(160,80,255,.1)" onclick="showToast('抽奖确认','消耗 800 筹码抽取史诗奖池？')">
+          <div style="font-size:22px">🥇</div>
+          <div style="font-size:11px;font-weight:600;color:#a050ff">史诗</div>
+          <div class="chip-badge">800</div>
+          <div class="text-txt3" style="font-size:9px">7折券</div>
+        </div>
+        <!-- 传说 -->
+        <div class="prize-tier" style="background:rgba(240,185,11,.05);border:1px solid rgba(240,185,11,.1)" onclick="showToast('抽奖确认','消耗 2000 筹码抽取传说奖池？')">
+          <div style="font-size:22px">💎</div>
+          <div style="font-size:11px;font-weight:600;color:#F0B90B">传说</div>
+          <div class="chip-badge">2000</div>
+          <div class="text-txt3" style="font-size:9px">5折券</div>
+        </div>
+        <!-- 至尊 -->
+        <div class="prize-tier" style="background:rgba(246,70,93,.05);border:1px solid rgba(246,70,93,.1)" onclick="showToast('抽奖确认','消耗 5000 筹码抽取至尊奖池？')">
+          <div style="font-size:22px">👑</div>
+          <div style="font-size:11px;font-weight:600;color:#F6465D">至尊</div>
+          <div class="chip-badge">5000</div>
+          <div class="text-txt3" style="font-size:9px">霸王餐</div>
+        </div>
+      </div>
+
+      <!-- 奖池说明 -->
+      <div class="text-txt3" style="font-size:10px;margin-top:12px;line-height:1.6">
+        💡 奖池由商家自主设置，不同等级对应不同折扣力度。中奖后兑换券自动存入「我的兑换券」，到店出示即可核销。
+      </div>
+    </div>
+  </div>
+
+  <!-- 用户评价列表 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-txt2 text-xs font-semibold uppercase tracking-wider">用户评价</span>
+        <span class="text-txt2 text-xs">共 1,247 条</span>
+      </div>
+
+      <!-- 评价1 -->
+      <div style="padding:12px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-2 mb-2">
+          <div style="width:28px;height:28px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px">😎</div>
+          <span style="font-size:12px;font-weight:600">口碑玩家007</span>
+          <div class="flex gap-0.5" style="color:#F0B90B;font-size:10px">⭐⭐⭐⭐⭐</div>
+          <span class="text-txt3" style="font-size:10px;margin-left:auto">2小时前</span>
+        </div>
+        <div style="font-size:13px;line-height:1.6;color:#b9c8de">烤串确实比隔壁好，精酿选择也多。就是周末排队太久，等了40分钟。口碑涨了之后人多得离谱 😅</div>
+        <div class="flex items-center gap-3 mt-2">
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14z"/></svg> 42</div>
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15V19a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10z"/></svg> 3</div>
+        </div>
+      </div>
+
+      <!-- 评价2 -->
+      <div style="padding:12px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-2 mb-2">
+          <div style="width:28px;height:28px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px">🤠</div>
+          <span style="font-size:12px;font-weight:600">吃瓜大户</span>
+          <div class="flex gap-0.5" style="color:#F0B90B;font-size:10px">⭐⭐⭐⭐</div>
+          <span class="text-txt3" style="font-size:10px;margin-left:auto">5小时前</span>
+        </div>
+        <div style="font-size:13px;line-height:1.6;color:#b9c8de">驻唱氛围不错，啤酒配烤串绝了。但最近口碑涨太多，我开的空仓快爆了… 这家店太受欢迎也是罪过 😭</div>
+        <div class="flex items-center gap-3 mt-2">
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14z"/></svg> 128</div>
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15V19a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10z"/></svg> 15</div>
+        </div>
+      </div>
+
+      <!-- 评价3 -->
+      <div style="padding:12px 0">
+        <div class="flex items-center gap-2 mb-2">
+          <div style="width:28px;height:28px;background:#252a36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px">🐱</div>
+          <span style="font-size:12px;font-weight:600">口碑猎手</span>
+          <div class="flex gap-0.5" style="color:#F0B90B;font-size:10px">⭐⭐⭐⭐⭐</div>
+          <span class="text-txt3" style="font-size:10px;margin-left:auto">昨天</span>
+        </div>
+        <div style="font-size:13px;line-height:1.6;color:#b9c8de">用兑换券兑换的8折真香！羊肉串5串起烤，烤鸡翅是招牌。建议工作日来，口碑稳定期开多稳赚 📈</div>
+        <div class="flex items-center gap-3 mt-2">
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14z"/></svg> 76</div>
+          <div class="flex items-center gap-1 text-txt2" style="font-size:11px;cursor:pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15V19a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10z"/></svg> 8</div>
+        </div>
+      </div>
+
+      <!-- 写评价按钮 -->
+      <div style="margin-top:8px">
+        <button style="width:100%;background:#171b27;border:1px solid rgba(66,71,84,.3);color:#adc6ff;padding:10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s" onmouseover="this.style.borderColor='#4d8eff'" onmouseout="this.style.borderColor='rgba(66,71,84,.3)'" onclick="showToast('写评价','功能开发中')">✍️ 写评价</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面3：奖励中心                                               -->
+<!-- ============================================================ -->
+<div id="page-reward" class="page">
+
+  <div class="top-bar">
+    <div><div style="font-size:18px;font-weight:800">奖励中心</div><div class="text-txt2" style="font-size:12px;margin-top:2px">每日签到领筹码，兑换超值权益</div></div>
+    <div style="background:#171b27;border-radius:20px;padding:6px 14px;display:flex;align-items:center;gap:6px;border:1px solid rgba(240,185,11,.15)">
+      <span style="color:#F0B90B;font-size:16px">💰</span><span style="font-size:14px;font-weight:700">8,520</span><span class="text-txt2" style="font-size:11px">筹码</span>
+    </div>
+  </div>
+
+  <!-- 签到 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:linear-gradient(135deg,#1a1f30,#1f2438);border-radius:14px;padding:18px;border:1px solid rgba(240,185,11,.1)">
+      <div class="flex justify-between items-center mb-3">
+        <div><div style="font-size:14px;font-weight:700">📅 每日签到</div><div class="text-txt2" style="font-size:11px;margin-top:2px">已连续签到 <span style="color:#F0B90B;font-weight:700">7</span> 天</div></div>
+        <button style="background:linear-gradient(135deg,#F0B90B,#FFD700);color:#0e131e;font-weight:800;font-size:13px;padding:8px 24px;border-radius:20px;border:none;cursor:pointer" onclick="showToast('签到成功！+100筹码 🔥','连续7天奖励翻倍！')">签到 +100</button>
+      </div>
+      <div class="flex justify-between">
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day1</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day2</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day3</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day4</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day5</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:rgba(240,185,11,.15);color:#F0B90B;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">✓</div><div class="text-txt3" style="font-size:9px">Day6</div></div>
+        <div style="text-align:center;flex:1"><div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#F0B90B,#FFD700);color:#0e131e;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 4px">7</div><div style="font-size:9px;color:#F0B90B;font-weight:600">今天</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 任务中心 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎯 任务中心</span><span class="text-txt2" style="font-size:11px">今日 2/5 已完成</span></div>
+      <div class="flex justify-between items-center" style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-3"><div style="width:36px;height:36px;border-radius:10px;background:rgba(2,192,118,.1);display:flex;align-items:center;justify-content:center;font-size:18px">📊</div><div><div style="font-size:13px;font-weight:600">完成一笔交易</div><div class="text-txt2" style="font-size:11px">奖励 +50 筹码</div></div></div>
+        <span style="background:rgba(2,192,118,.1);color:#02C076;font-size:11px;font-weight:700;padding:4px 12px;border-radius:6px">已完成 ✓</span>
+      </div>
+      <div class="flex justify-between items-center" style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-3"><div style="width:36px;height:36px;border-radius:10px;background:rgba(77,142,255,.1);display:flex;align-items:center;justify-content:center;font-size:18px">⭐</div><div><div style="font-size:13px;font-weight:600">评价一个商家</div><div class="text-txt2" style="font-size:11px">奖励 +30 筹码</div></div></div>
+        <span style="background:rgba(2,192,118,.1);color:#02C076;font-size:11px;font-weight:700;padding:4px 12px;border-radius:6px">已完成 ✓</span>
+      </div>
+      <div class="flex justify-between items-center" style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-3"><div style="width:36px;height:36px;border-radius:10px;background:rgba(240,185,11,.1);display:flex;align-items:center;justify-content:center;font-size:18px">🔥</div><div><div style="font-size:13px;font-weight:600">连续签到7天</div><div class="text-txt2" style="font-size:11px">奖励 +200 筹码</div></div></div>
+        <button style="background:rgba(240,185,11,.1);color:#F0B90B;font-size:11px;font-weight:700;padding:4px 12px;border-radius:6px;border:1px solid rgba(240,185,11,.25);cursor:pointer" onclick="showToast('任务完成！+200筹码 🎉','')">领取</button>
+      </div>
+      <div class="flex justify-between items-center" style="padding:10px 0;border-bottom:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-3"><div style="width:36px;height:36px;border-radius:10px;background:rgba(246,70,93,.1);display:flex;align-items:center;justify-content:center;font-size:18px">👥</div><div><div style="font-size:13px;font-weight:600">邀请好友注册</div><div class="text-txt2" style="font-size:11px">奖励 +500 筹码</div></div></div>
+        <span class="text-txt3" style="font-size:11px">0/1</span>
+      </div>
+      <div class="flex justify-between items-center" style="padding:10px 0">
+        <div class="flex items-center gap-3"><div style="width:36px;height:36px;border-radius:10px;background:rgba(77,142,255,.1);display:flex;align-items:center;justify-content:center;font-size:18px">🏪</div><div><div style="font-size:13px;font-weight:600">创建一个商家</div><div class="text-txt2" style="font-size:11px">奖励 +300 筹码</div></div></div>
+        <span class="text-txt3" style="font-size:11px">0/1</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 成就系统 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎖️ 成就徽章</span><span class="text-txt2" style="font-size:11px">已解锁 5/12</span></div>
+      <div class="grid grid-cols-4 gap-3">
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#F0B90B,#FFD700);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 4px">🔥</div>
+          <div style="font-size:10px;font-weight:600">连胜7天</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#4d8eff,#6ba3ff);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 4px">📊</div>
+          <div style="font-size:10px;font-weight:600">交易百次</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#02C076,#34d399);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 4px">💰</div>
+          <div style="font-size:10px;font-weight:600">盈利过千</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#a050ff,#c084fc);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 4px">⭐</div>
+          <div style="font-size:10px;font-weight:600">评价达人</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#F6465D,#f87171);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 4px">🏪</div>
+          <div style="font-size:10px;font-weight:600">商家创建</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:#252a36;display:flex;align-items:center;justify-content:center;font-size:18px;margin:0 auto 4px;color:#424754">?</div>
+          <div class="text-txt3" style="font-size:10px">未解锁</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:#252a36;display:flex;align-items:center;justify-content:center;font-size:18px;margin:0 auto 4px;color:#424754">?</div>
+          <div class="text-txt3" style="font-size:10px">未解锁</div>
+        </div>
+        <div style="text-align:center">
+          <div style="width:48px;height:48px;border-radius:50%;background:#252a36;display:flex;align-items:center;justify-content:center;font-size:18px;margin:0 auto 4px;color:#424754">?</div>
+          <div class="text-txt3" style="font-size:10px">未解锁</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 兑换券 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎫 我的兑换券</span><span class="text-txt2" style="font-size:11px">3 张可用</span></div>
+      <div class="coupon-card mb-2"><div class="flex justify-between items-center"><div><div style="font-size:13px;font-weight:700">老王烧烤 · 8折券</div><div class="text-txt2" style="font-size:11px;margin-top:2px">有效期至 2026-05-22</div></div><button style="background:rgba(2,192,118,.1);color:#02C076;font-size:11px;font-weight:700;padding:5px 14px;border-radius:6px;border:1px solid rgba(2,192,118,.25);cursor:pointer" onclick="showToast('兑换码已复制！','到店出示即可核销')">使用</button></div></div>
+      <div class="coupon-card mb-2"><div class="flex justify-between items-center"><div><div style="font-size:13px;font-weight:700">星空清吧 · 免费小菜</div><div class="text-txt2" style="font-size:11px;margin-top:2px">有效期至 2026-05-30</div></div><button style="background:rgba(2,192,118,.1);color:#02C076;font-size:11px;font-weight:700;padding:5px 14px;border-radius:6px;border:1px solid rgba(2,192,118,.25);cursor:pointer" onclick="showToast('兑换码已复制！','到店出示即可核销')">使用</button></div></div>
+      <div class="coupon-card" style="opacity:.5"><div class="flex justify-between items-center"><div><div style="font-size:13px;font-weight:700">林记粉面 · 9折券</div><div class="text-txt3" style="font-size:11px;margin-top:2px">已过期</div></div><span class="text-txt3" style="font-size:11px">已失效</span></div></div>
+    </div>
+  </div>
+
+  <!-- 排行榜 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🏆 排行榜</span><span style="color:#4d8eff;font-size:12px;font-weight:600;cursor:pointer">查看全部 →</span></div>
+      <div class="flex gap-3 mb-3">
+        <div style="flex:1;text-align:center;background:#0e131e;border-radius:10px;padding:12px 6px;order:2"><div style="font-size:24px">🥇</div><div style="font-size:12px;font-weight:700;margin-top:4px">交易小王子</div><div class="text-up" style="font-size:11px;font-weight:700">+12,680</div></div>
+        <div style="flex:1;text-align:center;background:#0e131e;border-radius:10px;padding:12px 6px;order:1"><div style="font-size:20px">🥈</div><div style="font-size:12px;font-weight:700;margin-top:4px">口碑猎手</div><div class="text-up" style="font-size:11px;font-weight:700">+8,450</div></div>
+        <div style="flex:1;text-align:center;background:#0e131e;border-radius:10px;padding:12px 6px;order:3"><div style="font-size:18px">🥉</div><div style="font-size:12px;font-weight:700;margin-top:4px">吃瓜大户</div><div class="text-up" style="font-size:11px;font-weight:700">+6,220</div></div>
+      </div>
+      <div style="background:#0e131e;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div class="flex items-center gap-2"><span class="text-txt2" style="font-size:12px;font-weight:700">#42</span><span style="font-size:12px">我</span></div><span class="text-up" style="font-size:12px;font-weight:700">+2,680</span></div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面4：个人中心                                               -->
+<!-- ============================================================ -->
+<div id="page-profile" class="page">
+
+  <div style="padding:24px 16px 16px;background:linear-gradient(180deg,#1a1f30 0%,#0e131e 100%)">
+    <div class="flex items-center gap-4 mb-4">
+      <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#4d8eff,#a050ff);display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;border:2px solid rgba(77,142,255,.3)">😎</div>
+      <div style="flex:1"><div style="font-size:18px;font-weight:800">口碑玩家007</div><div class="text-txt2" style="font-size:12px;margin-top:2px">这家店一般般，但口碑波动很刺激 😏</div></div>
+      <button style="background:#171b27;border:1px solid rgba(66,71,84,.2);border-radius:8px;padding:6px 12px;font-size:11px;color:#8c909f;cursor:pointer" onclick="showToast('编辑资料','功能开发中')">编辑</button>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">筹码余额</div><div style="font-size:18px;font-weight:800;color:#F0B90B">8,520</div></div>
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">兑换券</div><div style="font-size:18px;font-weight:800">3</div></div>
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">交易盈亏</div><div class="text-up" style="font-size:18px;font-weight:800">+2,680</div></div>
+    </div>
+  </div>
+
+  <!-- 等级 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-2">
+        <div class="flex items-center gap-2"><span style="background:linear-gradient(135deg,#F0B90B,#FFD700);color:#0e131e;font-size:11px;font-weight:800;padding:2px 8px;border-radius:4px">Lv.12</span><span style="font-size:13px;font-weight:600">口碑达人</span></div>
+        <span class="text-txt2" style="font-size:11px">2,400 / 3,000 XP</span>
+      </div>
+      <div class="level-bar"><div class="level-fill" style="width:80%"></div></div>
+      <div class="text-txt3" style="font-size:10px;margin-top:6px">再获得 600 经验升至 Lv.13 · 交易每次+10XP · 评价每次+5XP</div>
+    </div>
+  </div>
+
+  <!-- 交易统计 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div style="font-size:14px;font-weight:700;margin-bottom:12px">📊 交易统计</div>
+      <div class="grid grid-cols-2 gap-3">
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">总交易次数</div><div style="font-size:20px;font-weight:800;margin-top:4px">156</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">胜率</div><div style="font-size:20px;font-weight:800;margin-top:4px">68%</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">最大单笔盈利</div><div class="text-up" style="font-size:20px;font-weight:800;margin-top:4px">+420</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">最大单笔亏损</div><div class="text-dn" style="font-size:20px;font-weight:800;margin-top:4px">-200</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能入口 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:4px 16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="menu-row" onclick="showToast('我的订单','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">📋</span><span style="font-size:14px">我的订单</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showToast('我的评价','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">⭐</span><span style="font-size:14px">我的评价</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showToast('我的收藏','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">❤️</span><span style="font-size:14px">我的收藏</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showToast('邀请好友','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">👥</span><span style="font-size:14px">邀请好友</span></div><div class="flex items-center gap-2"><span class="chip-badge">+500</span><span class="text-txt3" style="font-size:14px">›</span></div></div>
+      <div class="menu-row" onclick="showToast('设置','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">⚙️</span><span style="font-size:14px">设置</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 底部导航（全局）                                              -->
+<!-- ============================================================ -->
+<div class="bottom-nav" id="globalNav">
+  <div class="nav-item" data-page="home" onclick="switchPage('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>市场</span>
+  </div>
+  <div class="nav-item" data-page="detail" onclick="switchPage('detail')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>详情</span>
+  </div>
+  <div class="nav-item" data-page="reward" onclick="switchPage('reward')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+    <span>奖励</span>
+  </div>
+  <div class="nav-item" data-page="profile" onclick="switchPage('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span>我的</span>
+  </div>
+</div>
+
+
+<!-- Toast弹窗 -->
+<div class="toast-overlay" id="toastOverlay" onclick="hideToast()"></div>
+<div class="toast-box" id="toastBox">
+  <div id="toastTitle" style="font-size:16px;font-weight:700;margin-bottom:6px"></div>
+  <div id="toastMsg" class="text-txt2" style="font-size:13px;margin-bottom:16px"></div>
+  <button style="background:linear-gradient(135deg,#4d8eff,#6ba3ff);color:#fff;font-weight:700;font-size:13px;padding:8px 32px;border-radius:20px;border:none;cursor:pointer" onclick="hideToast()">好的</button>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 全局JS                                                        -->
+<!-- ============================================================ -->
+<script>
+var currentPage = 'home';
+var klineInited = false;
+
+function switchPage(page) {
+  currentPage = page;
+  // 隐藏所有页面
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById('page-' + page).classList.add('active');
+
+  // 导航高亮
+  document.querySelectorAll('#globalNav .nav-item').forEach(function(n){
+    n.classList.remove('active');
+    if(n.getAttribute('data-page') === page) n.classList.add('active');
+  });
+
+  // 详情页和商家信息页有独立底部操作栏，隐藏全局导航
+  var gNav = document.getElementById('globalNav');
+  var dBottom = document.getElementById('detailBottom');
+  if(page === 'detail' || page === 'merchant') {
+    gNav.style.display = 'none';
+    dBottom.style.display = (page === 'detail') ? 'block' : 'none';
+    // 初始化K线（仅详情页）
+    if(page === 'detail' && !klineInited) { initKline(); klineInited = true; }
+  } else {
+    gNav.style.display = 'flex';
+    dBottom.style.display = 'none';
+  }
+
+  // 滚动到顶部
+  window.scrollTo(0, 0);
+}
+
+function goDetail(name, price, change) {
+  // 更新详情页数据
+  document.getElementById('detailName').textContent = name;
+  document.getElementById('detailLabel').textContent = name + ' 口碑指数';
+  document.getElementById('detailPrice').textContent = price.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('obPrice').textContent = price.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  // 同时更新商家信息页
+  document.getElementById('merchantName').textContent = name;
+  document.getElementById('merchantTitle').textContent = name;
+
+  var isUp = change >= 0;
+  var changeEl = document.getElementById('detailChange');
+  changeEl.className = isUp ? 'text-up font-bold text-base flex items-center bg-up/10 px-2 py-0.5 rounded-full' : 'text-dn font-bold text-base flex items-center bg-dn/10 px-2 py-0.5 rounded-full';
+  changeEl.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="' + (isUp ? '23 6 13.5 15.5 8.5 10.5 1 18 17 6 23 6 23 12' : '23 18 13.5 8.5 8.5 13.5 1 6 17 18 23 18 23 12') + '"/></svg> ' + (isUp ? '+' : '') + change + '%';
+
+  var highVal = price * 1.008;
+  var lowVal = price * 0.965;
+  document.getElementById('detailHigh').textContent = highVal.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('detailLow').textContent = lowVal.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  switchPage('detail');
+  // K线需要重新渲染
+  klineInited = false;
+  setTimeout(function(){
+    if(!klineInited) { initKline(); klineInited = true; }
+  }, 100);
+}
+
+function goHome() {
+  switchPage('home');
+}
+
+function goMerchant() {
+  // 商家信息页数据跟随当前详情页
+  switchPage('merchant');
+}
+
+function goDetailBack() {
+  // 从商家信息页返回详情页
+  switchPage('detail');
+  // 重新渲染K线
+  klineInited = false;
+  setTimeout(function(){
+    if(!klineInited) { initKline(); klineInited = true; }
+  }, 100);
+}
+
+function showToast(title, msg) {
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastMsg').textContent = msg || '';
+  document.getElementById('toastOverlay').style.display = 'block';
+  document.getElementById('toastBox').style.display = 'block';
+}
+function hideToast() {
+  document.getElementById('toastOverlay').style.display = 'none';
+  document.getElementById('toastBox').style.display = 'none';
+}
+
+// 历史记录展开/收起
+document.getElementById('toggleHistory').addEventListener('click', function(){
+  var more = document.getElementById('historyMore');
+  var btn = this;
+  if(more.hidden) { more.hidden = false; btn.textContent = '收起 ▲'; }
+  else { more.hidden = true; btn.textContent = '展开全部 ▼'; }
+});
+
+// K线初始化
+function initKline() {
+  var chartDom = document.getElementById('klineChart');
+  if(!chartDom) return;
+  var chart = echarts.init(chartDom, 'dark');
+  var kdata = [];
+  var base = parseFloat(document.getElementById('detailPrice').textContent.replace(/,/g,'')) || 8200;
+  for(var i = 0; i < 30; i++){
+    var open = base + (Math.random()-0.45)*100;
+    var close = open + (Math.random()-0.4)*80;
+    var high = Math.max(open, close) + Math.random()*40;
+    var low = Math.min(open, close) - Math.random()*40;
+    var vol = Math.floor(Math.random()*500+100);
+    kdata.push([open.toFixed(2), close.toFixed(2), low.toFixed(2), high.toFixed(2), vol]);
+    base = close;
+  }
+  var dates = [];
+  for(var i = 29; i >= 0; i--){
+    var d = new Date(Date.now() - i*86400000);
+    dates.push((d.getMonth()+1)+'/'+d.getDate());
+  }
+  var option = {
+    animation: false,
+    backgroundColor: 'transparent',
+    grid: [{left:50,right:16,top:16,height:'55%'},{left:50,right:16,top:'75%',height:'18%'}],
+    xAxis: [
+      {type:'category',data:dates,axisLine:{lineStyle:{color:'#424754'}},axisLabel:{color:'#8c909f',fontSize:10},splitLine:{show:false},gridIndex:0},
+      {type:'category',data:dates,axisLine:{lineStyle:{color:'#424754'}},axisLabel:{show:false},splitLine:{show:false},gridIndex:1}
+    ],
+    yAxis: [
+      {scale:true,axisLine:{show:false},axisLabel:{color:'#8c909f',fontSize:10},splitLine:{lineStyle:{color:'rgba(66,71,84,0.3)'}},gridIndex:0},
+      {scale:true,axisLine:{show:false},axisLabel:{show:false},splitLine:{lineStyle:{color:'rgba(66,71,84,0.2)'}},gridIndex:1}
+    ],
+    dataZoom: [{type:'inside',xAxisIndex:[0,1],start:50,end:100}],
+    tooltip: {trigger:'axis',backgroundColor:'#1b202b',borderColor:'#424754',textStyle:{color:'#dee2f2',fontSize:12}},
+    series: [
+      {type:'candlestick',data:kdata,xAxisIndex:0,yAxisIndex:0,itemStyle:{color:'#02C076',color0:'#F6465D',borderColor:'#02C076',borderColor0:'#F6465D'}},
+      {type:'bar',data:kdata.map(function(d){return d[4]}),xAxisIndex:1,yAxisIndex:1,barWidth:6,itemStyle:{color:function(p){return kdata[p.dataIndex][1]>=kdata[p.dataIndex][0]?'rgba(2,192,118,0.5)':'rgba(246,70,93,0.5)'}}}
+    ]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', function(){ chart.resize(); });
+}
+
+// 初始化：显示首页，隐藏详情页底部
+document.getElementById('detailBottom').style.display = 'none';
+</script>
+
+</body>
+</html>

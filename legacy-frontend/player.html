@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>玩家端 - 商家口碑K线</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="shared.js"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { 'bg':'#121722','card':'#1E293B','bdr':'#334155','txt':'#E5E7EB','txt2':'#94A3B8','gold':'#F59E0B','up':'#02C076','dn':'#F6465D' } } }
+        }
+    </script>
+    <style>
+        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+        body{background:#121722;color:#E5E7EB;font-family:'PingFang SC','Microsoft YaHei',sans-serif;margin:0}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#1E293B}::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+        .c-up{color:#02C076}.c-dn{color:#F6465D}.c-gold{color:#F59E0B}
+        .btn-gold{background:#F59E0B;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s;padding:6px 12px}.btn-gold:hover{opacity:.9}
+        .btn-ghost{background:#334155;color:#E5E7EB;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s;padding:6px 12px}.btn-ghost:hover{opacity:.85}
+        .btn-up{background:#02C076;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s}.btn-up:hover{opacity:.9}
+        .btn-dn{background:#F6465D;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s}.btn-dn:hover{opacity:.9}
+        .inp{background:#334155;border:1px solid #334155;border-radius:4px;padding:8px;color:#E5E7EB;font-size:13px;width:100%;outline:none;transition:border-color .2s}.inp:focus{border-color:#F59E0B}
+        .card{background:#1E293B;border:1px solid #334155;border-radius:8px;padding:16px}
+        .tag{display:inline-block;background:#334155;color:#94A3B8;padding:1px 6px;border-radius:3px;font-size:10px}
+        .merchant-card{padding:10px;border-radius:8px;cursor:pointer;transition:all .2s;border:1px solid transparent}.merchant-card:hover{background:#334155}.merchant-card.active{border-color:#F59E0B;background:rgba(245,158,11,.08)}
+        .test-btn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:#F59E0B;border-radius:4px;cursor:pointer;transition:background .2s}.test-btn:hover{background:rgba(245,158,11,.2)}
+        #toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;font-size:14px;white-space:nowrap}
+        #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+        .confetti-dot{position:fixed;width:10px;height:10px;border-radius:50%;z-index:9998;pointer-events:none;animation:confetti-fall 3.5s ease-in-out forwards}
+        @keyframes confetti-fall{0%{transform:translateY(-100vh) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
+        .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center}
+        .modal-box{background:#1E293B;border:1px solid #334155;border-radius:8px;padding:24px;width:90%;max-width:420px}
+        .pct-btn{flex:1;padding:6px 0;background:#334155;color:#94A3B8;border:none;border-radius:4px;cursor:pointer;font-size:12px;transition:all .2s}.pct-btn:hover{color:#F59E0B;background:rgba(245,158,11,.1)}
+        .avatar{width:40px;height:40px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}.avatar img{width:100%;height:100%;object-fit:cover}
+        .lev-btn{padding:5px 10px;font-size:12px;border-radius:4px;cursor:pointer;border:1px solid #334155;background:#334155;color:#94A3B8;transition:all .2s;min-height:32px}.lev-btn.active{border-color:#F59E0B;color:#F59E0B;background:rgba(245,158,11,.1)}.lev-btn:hover{border-color:#F59E0B;color:#F59E0B}
+        .position-row{border-bottom:1px solid #334155;padding:8px 0}.position-row:last-child{border-bottom:none}
+        /* 大盘缩略图 */
+        .kline-mini{width:160px;height:90px;border-radius:6px;overflow:hidden;cursor:pointer;border:1px solid #334155;position:relative;flex-shrink:0}
+        .kline-mini:hover{border-color:#F59E0B;opacity:.9}
+        .kline-mini-label{position:absolute;bottom:2px;right:4px;font-size:9px;color:#fff;background:rgba(0,0,0,.5);padding:1px 4px;border-radius:2px}
+        /* 盘口样式 */
+        .ob-row{display:flex;align-items:center;gap:4px;padding:2px 0;font-size:12px}
+        .ob-price{width:60px;text-align:right;font-variant-numeric:tabular-nums}
+        .ob-qty{width:50px;text-align:right;font-variant-numeric:tabular-nums;color:#94A3B8}
+        .ob-bar-wrap{flex:1;height:14px;position:relative;border-radius:2px;overflow:hidden}
+        .ob-bar{position:absolute;top:0;height:100%;border-radius:2px}
+        .ob-bar.ask{right:0;background:rgba(246,70,93,.25)}
+        .ob-bar.bid{left:0;background:rgba(2,192,118,.25)}
+        /* 移动端 */
+        .mobile-nav-btn{flex:1;padding:6px 0;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:none;background:none;transition:color .2s;min-height:48px;justify-content:center}
+        @media(min-width:768px){.mobile-only{display:none!important}}
+        @media(max-width:767px){.pc-only{display:none!important}}
+        /* 星级评价按钮 */
+        .star-btn{cursor:pointer;transition:all .15s;border:2px solid transparent;border-radius:8px;padding:4px 8px;background:#334155;text-align:center;min-width:48px}
+        .star-btn:hover{border-color:#F59E0B;background:rgba(245,158,11,.15)}
+        .star-btn.active{border-color:#F59E0B;background:rgba(245,158,11,.2);color:#F59E0B}
+        .star-btn.star-bad{color:#F6465D}
+        .star-btn.star-bad.active{border-color:#F6465D;background:rgba(246,70,93,.15)}
+        /* 等级徽章 */
+        .level-badge{display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+        .level-1{background:rgba(148,163,184,.2);color:#94A3B8}
+        .level-2{background:rgba(59,130,246,.2);color:#3B82F6}
+        .level-3{background:rgba(139,92,246,.2);color:#8B5CF6}
+        .level-4{background:rgba(245,158,11,.2);color:#F59E0B}
+        .exp-bar{height:4px;background:#334155;border-radius:2px;overflow:hidden;width:100%}
+        .exp-fill{height:100%;background:linear-gradient(90deg,#3B82F6,#8B5CF6,#F59E0B);border-radius:2px;transition:width .3s}
+        .profile-avatar-wrap{position:relative;display:inline-block;}
+        .profile-avatar-wrap:hover .avatar-overlay{opacity:1}
+        .avatar-overlay{position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;}
+        .period-tag{padding:6px 14px;font-size:12px;color:#94A3B8;cursor:pointer;border-radius:4px;transition:all .2s;user-select:none}.period-tag:hover,.period-tag.active{color:#F59E0B;background:rgba(245,158,11,.1)}
+    </style>
+</head>
+<body>
+<div id="app" class="min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <nav class="bg-card border-b border-bdr px-3 py-2 flex items-center justify-between flex-shrink-0" style="z-index:50;">
+        <h1 class="text-sm font-bold c-gold whitespace-nowrap">🎮 玩家端</h1>
+        <div class="flex items-center gap-3">
+            <div class="text-txt2 text-xs flex items-center gap-1">
+                <span id="navUserName"></span>
+                <span id="navUserLevel" class="level-badge level-1">Lv.1</span>
+                <span>|</span><span>筹码: <span id="navChips" class="font-bold c-gold">0.00</span></span>
+            </div>
+            <div id="navAvatarBtn" class="cursor-pointer hover:opacity-80 transition-opacity" onclick="openProfileCenter()" title="个人中心">
+                <div class="avatar" style="width:32px;height:32px;"><span style="font-size:16px;">👤</span></div>
+            </div>
+            <!-- 右上角大盘缩略图 -->
+            <div class="kline-mini" onclick="openKlineModal()" id="navKlineMini" style="display:none;">
+                <div id="klineMiniChart" style="width:100%;height:100%;"></div>
+                <div class="kline-mini-label">大盘 →</div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========== PC端主体 ========== -->
+    <div class="flex-1 overflow-auto pc-only" id="mainContent">
+        <!-- 冷启动提示横幅 -->
+        <div id="coldStartBanner" style="display:none;background:linear-gradient(90deg,#92400E,#B45309);color:#FEF3C7;padding:8px 16px;text-align:center;font-size:13px;cursor:pointer;" onclick="KL.toast('开启测试端或等待更多用户加入，市场将自动恢复正常波动')">
+            ⚠️ 冷启动模式：市场活跃用户不足，交易对价格影响受限（±0.1%）。<span style="text-decoration:underline;">了解详情</span>
+        </div>
+        <!-- 商家选择视图 -->
+        <div id="pcMerchantView" class="container mx-auto p-3" style="max-width:1200px;">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <!-- 左栏：商家列表+我的资产 -->
+                <div class="md:col-span-1 space-y-3">
+                    <div class="card">
+                        <h3 class="font-bold text-sm mb-2">商家交易对</h3>
+                        <input type="text" class="inp mb-2" placeholder="搜索商家..." id="searchInput" oninput="renderMerchantList()">
+                        <button class="btn-gold w-full py-1.5 text-sm mb-2" onclick="showCreateModal()">+ 新建商家</button>
+                        <div id="merchantList" class="max-h-72 overflow-y-auto space-y-1"></div>
+                    </div>
+                    <div class="card">
+                        <h3 class="font-bold text-sm mb-2">我的资产</h3>
+                        <div class="text-sm space-y-1">
+                            <div class="flex justify-between"><span class="text-txt2">昵称</span><span id="assetName"></span></div>
+                            <div class="flex justify-between items-center"><span class="text-txt2">等级</span><span id="assetLevel" class="level-badge level-1">Lv.1</span></div>
+                            <div class="flex justify-between"><span class="text-txt2">经验值</span><span id="assetExp">0</span></div>
+                            <div class="exp-bar mb-1"><div class="exp-fill" id="assetExpBar" style="width:0%"></div></div>
+                            <div class="flex justify-between"><span class="text-txt2">可用筹码</span><span id="assetChips" class="font-bold c-gold">0.00</span></div>
+                            <div class="flex justify-between"><span class="text-txt2">今日广告</span><span id="assetAdCount">0/8</span></div>
+                        </div>
+                        <button class="btn-ghost w-full py-1.5 text-sm mt-2" onclick="watchAd()" id="watchAdBtn">看广告领筹码</button>
+                    </div>
+                    <div class="card cursor-pointer hover:border-gold transition-colors" onclick="openProfileCenter()">
+                        <div class="flex items-center gap-3">
+                            <div id="navAvatarSmall" class="avatar" style="width:48px;height:48px;"><span style="font-size:24px;">👤</span></div>
+                            <div class="flex-1 min-w-0"><div class="font-bold text-sm truncate" id="assetNickname">--</div><div class="text-xs text-txt2 truncate" id="assetSignature">点击进入个人中心 →</div></div>
+                            <div class="text-gold text-lg">›</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 右栏：提示+评价 -->
+                <div class="md:col-span-2 space-y-3">
+                    <div class="card text-center py-12">
+                        <div style="font-size:48px;">🏪</div>
+                        <h3 class="font-bold text-lg mt-3">选择一个商家开始交易</h3>
+                        <p class="text-txt2 text-sm mt-2">从左侧列表点击商家，进入交易界面</p>
+                    </div>
+                    <div class="card"><h3 class="font-bold text-sm mb-2">最新评价</h3><div id="evalList" class="space-y-2 max-h-64 overflow-y-auto"></div><div id="testEvalArea" class="mt-2"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 交易视图：选中商家后显示 -->
+        <div id="pcTradeView" class="container mx-auto p-3" style="max-width:1200px;display:none;">
+            <!-- 商家信息条 -->
+            <div class="card mb-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="goToMerchantDetail()">
+                        <div id="detailAvatar" class="avatar"><span style="font-size:20px;">🏪</span></div>
+                        <div>
+                            <h2 id="detailName" class="font-bold text-base hover:text-gold transition-colors inline-flex items-center gap-1"></h2><span class="text-xs text-blue-400 ml-1">→ 详情</span>
+                            <div class="flex flex-wrap gap-2 text-xs mt-1"><span>人气: <span id="detailPop">0.00</span></span><span>涨跌: <span id="detailChange" class="c-up">+0.00%</span></span><span>振幅: <span id="detailLimit">±0.00%</span></span><span>等级: <span id="detailLevel">Lv.1</span></span><span id="detailVerified" class="text-blue-400" style="display:none;">✓ 认证</span></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-xs text-txt2">选择评价：</div>
+                        <div class="flex gap-1 flex-wrap" id="pcEvalBtns"></div>
+                        <button class="btn-ghost text-xs px-2 py-1" onclick="backToMerchantList()">← 返回列表</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 核心：左交易区 + 右盘口 -->
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <!-- 左侧：交易区 (3/5) -->
+                <div class="md:col-span-3 space-y-3">
+                    <div class="card">
+                        <h3 class="font-bold text-sm mb-3">永续合约（输入=保证金）</h3>
+                        <!-- 杠杆选择 -->
+                        <div class="text-xs text-txt2 mb-1">杠杆倍数</div>
+                        <div class="flex gap-1 mb-3 flex-wrap" id="leverageBar">
+                            <button class="lev-btn active" data-lev="1" onclick="setLeverage(1)">1x</button>
+                            <button class="lev-btn" data-lev="5" onclick="setLeverage(5)">5x</button>
+                            <button class="lev-btn" data-lev="10" onclick="setLeverage(10)">10x</button>
+                            <button class="lev-btn" data-lev="20" onclick="setLeverage(20)">20x</button>
+                            <button class="lev-btn" data-lev="50" onclick="setLeverage(50)">50x</button>
+                        </div>
+                        <!-- 输入保证金 -->
+                        <input type="number" class="inp mb-2" id="tradeAmount" placeholder="输入保证金（本金）" min="1">
+                        <div class="flex gap-1 mb-2">
+                            <button class="pct-btn" onclick="setTradePct(25)">25%</button>
+                            <button class="pct-btn" onclick="setTradePct(50)">50%</button>
+                            <button class="pct-btn" onclick="setTradePct(75)">75%</button>
+                            <button class="pct-btn" onclick="setTradePct(100)">100%</button>
+                        </div>
+                        <!-- 预览信息 -->
+                        <div class="grid grid-cols-2 gap-2 text-xs mb-2 p-2 rounded" style="background:#334155;">
+                            <div><span class="text-txt2">保证金:</span> <span class="c-gold" id="posMargin">0.00</span></div>
+                            <div><span class="text-txt2">名义持仓:</span> <span id="posValue">0.00</span></div>
+                            <div><span class="text-txt2">开多爆仓:</span> <span id="liqPriceLong" class="c-dn">--</span></div>
+                            <div><span class="text-txt2">开空爆仓:</span> <span id="liqPriceShort" class="c-dn">--</span></div>
+                        </div>
+                        <div id="feePreview" class="mb-2"></div>
+                        <!-- 开仓按钮 -->
+                        <div class="flex gap-2">
+                            <button class="btn-up flex-1 py-3 text-sm font-bold" id="btnOpenLong" onclick="submitTrade('long')">买入·买涨</button>
+                            <button class="btn-dn flex-1 py-3 text-sm font-bold" id="btnOpenShort" onclick="submitTrade('short')">买入·买空</button>
+                        </div>
+                    </div>
+                    <!-- 当前持仓 -->
+                    <div class="card">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-bold text-sm">当前持仓</h3>
+                            <span class="text-xs text-txt2" id="pcPosCount">0仓</span>
+                        </div>
+                        <div id="pcPosList"><div class="text-txt2 text-sm text-center py-3">暂无持仓</div></div>
+                    </div>
+                </div>
+
+                <!-- 右侧：盘口 (2/5) -->
+                <div class="md:col-span-2 space-y-3">
+                    <div class="card">
+                        <h3 class="font-bold text-sm mb-2">盘口</h3>
+                        <!-- 卖盘 -->
+                        <div class="mb-2">
+                            <div class="flex justify-between text-xs text-txt2 mb-1"><span>价格</span><span>数量</span></div>
+                            <div id="askOrders" class="space-y-0.5"></div>
+                        </div>
+                        <!-- 当前价 -->
+                        <div class="text-center py-2 border-t border-b border-bdr my-1">
+                            <span class="text-xl font-bold" id="obCurrentPrice">--</span>
+                            <span class="text-sm ml-1" id="obCurrentChange">--</span>
+                        </div>
+                        <!-- 买盘 -->
+                        <div class="mt-2">
+                            <div class="flex justify-between text-xs text-txt2 mb-1"><span>价格</span><span>数量</span></div>
+                            <div id="bidOrders" class="space-y-0.5"></div>
+                        </div>
+                    </div>
+                    <!-- 评价列表 -->
+                    <div class="card"><h3 class="font-bold text-sm mb-2">用户评价</h3><div id="tradeEvalList" class="space-y-1 max-h-48 overflow-y-auto"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 移动端底栏 ========== -->
+    <div class="fixed bottom-0 left-0 right-0 bg-card border-t border-bdr z-50 mobile-only flex" style="height:54px;">
+        <button onclick="switchMobile('home')" class="mobile-nav-btn" data-tab="home" style="color:#F59E0B;"><div class="text-lg">🏠</div><div style="font-size:10px;">首页</div></button>
+        <button onclick="switchMobile('merchants')" class="mobile-nav-btn" data-tab="merchants"><div class="text-lg">🏪</div><div style="font-size:10px;">商家</div></button>
+        <button onclick="switchMobile('profile')" class="mobile-nav-btn" data-tab="profile"><div class="text-lg">👤</div><div style="font-size:10px;">我的</div></button>
+    </div>
+
+    <!-- ========== 移动端页面 ========== -->
+    <div id="mobileHome" class="mobile-page p-3" style="display:none;position:fixed;top:44px;left:0;right:0;bottom:54px;overflow-y:auto;background:#121722;z-index:10;">
+        <h2 class="text-base font-bold mb-3">商家列表</h2><input type="text" class="inp mb-2" placeholder="搜索商家..." id="mobileSearchInput" oninput="renderMobileMerchantList()"><div id="mobileMerchantList" class="space-y-2"></div>
+    </div>
+    <div id="mobileMerchants" class="mobile-page p-3" style="display:none;position:fixed;top:44px;left:0;right:0;bottom:54px;overflow-y:auto;background:#121722;z-index:10;">
+        <div class="flex items-center gap-2 mb-3"><button onclick="switchMobile('home')" class="btn-ghost px-2 py-1 text-xs">← 返回</button><h2 class="text-base font-bold">商家详情</h2></div><div id="mobileMerchantDetail"></div>
+    </div>
+
+    <!-- ========== PC个人中心弹窗 ========== -->
+    <div id="profileModal" class="modal-mask" style="display:none;">
+        <div class="modal-box" style="max-width:520px;max-height:85vh;overflow-y:auto;">
+            <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-lg c-gold">👤 个人中心</h3><button onclick="closeProfileCenter()" class="text-txt2 hover:text-white text-2xl cursor-pointer bg-none border-none leading-none">&times;</button></div>
+            <div class="flex flex-col items-center mb-5">
+                <div id="profileAvatarContainer" class="relative cursor-pointer group mb-3" onclick="triggerAvatarUpload()">
+                    <div id="profileAvatarLarge" class="rounded-full overflow-hidden" style="width:90px;height:90px;background:#334155;display:flex;align-items:center;justify-content:center;border:3px solid #F59E0B;"><span style="font-size:36px;">👤</span></div>
+                    <div class="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span class="text-white text-xs font-bold">更换头像</span></div>
+                    <input type="file" id="avatarInput" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
+                </div>
+                <input type="text" id="editNickname" class="inp text-center font-bold text-base mb-1" style="max-width:200px;" placeholder="输入昵称">
+                <div class="flex items-center gap-2 mb-2"><span id="pLevelBadge" class="level-badge level-1">Lv.1</span><span class="text-xs text-txt2">经验: <span id="pExpValue">0</span></span></div>
+                <div class="exp-bar mb-2" style="max-width:200px;"><div class="exp-fill" id="pExpBar" style="width:0%"></div></div>
+                <textarea id="editSignature" class="inp text-center text-xs mt-1 resize-none" rows="2" style="max-width:280px;" placeholder="✏️ 写下你的个性签名..."></textarea>
+                <button class="btn-gold mt-2 px-6 py-1.5 text-sm" onclick="saveProfileInfo()">💾 保存资料</button>
+            </div>
+            <div class="grid grid-cols-4 gap-2 mb-4">
+                <div class="p-3 rounded-lg text-center" style="background:#334155;"><div class="text-xs text-txt2 mb-1">筹码</div><div class="font-bold c-gold text-sm" id="pChips">0</div></div>
+                <div class="p-3 rounded-lg text-center" style="background:#334155;"><div class="text-xs text-txt2 mb-1">等级</div><div class="font-bold text-sm" id="pLevel">Lv.1</div></div>
+                <div class="p-3 rounded-lg text-center" style="background:#334155;"><div class="text-xs text-txt2 mb-1">今日广告</div><div class="font-bold text-sm" id="pAdCount">0/8</div></div>
+                <div class="p-3 rounded-lg text-center" style="background:#334155;"><div class="text-xs text-txt2 mb-1">兑换券</div><div class="font-bold text-gold text-sm" id="pCouponCount">0</div></div>
+            </div>
+            <button class="btn-ghost w-full py-1.5 text-sm mb-4" onclick="watchAd()">看广告领筹码</button>
+            <!-- 邀请好友 -->
+            <div class="mb-4 p-3 rounded-lg" style="background:#334155;">
+                <h3 class="font-bold text-sm mb-2 flex items-center gap-1">🎯 邀请好友</h3>
+                <div class="flex items-center gap-2 mb-2"><span class="text-xs text-txt2">邀请码:</span><span class="font-mono font-bold c-gold text-lg" id="pInviteCode">------</span><button class="btn-gold text-xs px-2 py-1" onclick="copyInviteCode()">复制</button></div>
+                <div class="flex items-center gap-2 mb-2"><span class="text-xs text-txt2">受邀人数:</span><span class="font-bold text-sm" id="pInviteCount">0</span></div>
+                <div class="flex gap-2 mt-2"><input type="text" id="pInputInviteCode" class="inp text-xs flex-1" placeholder="输入他人邀请码" style="font-size:12px;"><button class="btn-gold text-xs px-3 py-1" onclick="doUseInviteCode()">使用</button></div>
+                <div class="text-xs text-txt2 mt-1">双方各获500筹码+50经验</div>
+            </div>
+            <div class="mb-4"><h3 class="font-bold text-sm mb-2 flex items-center gap-1">🎫 我的兑换券</h3><div id="pcCoupons" class="space-y-2 max-h-48 overflow-y-auto"></div></div>
+            <div class="mb-4"><h3 class="font-bold text-sm mb-2 flex items-center gap-1">📊 当前持仓</h3><div id="pcPositions" class="space-y-1 max-h-48 overflow-y-auto"></div></div>
+        </div>
+    </div>
+
+    <!-- 商家详情页（K线+全部评价） -->
+    <div id="merchantDetailPage" style="display:none;position:fixed;inset:0;background:#121722;z-index:200;overflow-y:auto;">
+        <nav class="bg-card border-b border-bdr px-4 py-3 flex items-center gap-3 sticky top-0" style="z-index:10;"><button onclick="closeMerchantDetail()" class="btn-ghost px-3 py-1 text-sm">← 返回交易</button><h1 class="text-base font-bold c-gold truncate">商家详情</h1></nav>
+        <div id="merchantDetailContent" class="container mx-auto p-4" style="max-width:900px;"></div>
+    </div>
+
+    <!-- 移动端个人中心 -->
+    <div id="mobileProfile" class="mobile-page p-3" style="display:none;position:fixed;top:44px;left:0;right:0;bottom:54px;overflow-y:auto;background:#121722;z-index:10;">
+        <h2 class="text-base font-bold mb-3">个人中心</h2>
+        <div class="card mb-3"><div class="flex flex-col items-center py-3">
+            <div id="mProfileAvatarWrap" class="relative cursor-pointer mb-3" onclick="document.getElementById('mAvatarInput').click()">
+                <div id="mProfileAvatar" class="rounded-full overflow-hidden" style="width:80px;height:80px;background:#334155;display:flex;align-items:center;justify-content:center;border:2px solid #F59E0B;"><span style="font-size:32px;">👤</span></div>
+                <div class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-gold flex items-center justify-center text-black text-xs">📷</div>
+                <input type="file" id="mAvatarInput" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
+            </div>
+            <input type="text" id="mEditNickname" class="inp text-center font-bold text-sm mb-2" style="max-width:180px;" placeholder="昵称">
+            <div class="flex items-center gap-2 mb-2"><span id="mLevelBadge" class="level-badge level-1">Lv.1</span><span class="text-xs text-txt2">经验: <span id="mExpValue">0</span></span></div>
+            <div class="exp-bar mb-2" style="max-width:200px;"><div class="exp-fill" id="mExpBar" style="width:0%"></div></div>
+            <textarea id="mEditSignature" class="inp text-center text-xs resize-none" rows="2" style="max-width:240px;" placeholder="✏️ 个性签名..."></textarea>
+            <button class="btn-gold mt-2 px-5 py-1.5 text-sm" onclick="saveMobileProfile()">💾 保存</button>
+        </div></div>
+        <div class="card mb-3"><h3 class="font-bold text-sm mb-2">我的资产</h3><div class="grid grid-cols-4 gap-2">
+            <div class="p-2 rounded text-center" style="background:#334155;"><div class="text-xs text-txt2">筹码</div><div class="c-gold font-bold text-sm" id="mpChips">0</div></div>
+            <div class="p-2 rounded text-center" style="background:#334155;"><div class="text-xs text-txt2">等级</div><div class="font-bold text-sm" id="mpLevel">Lv.1</div></div>
+            <div class="p-2 rounded text-center" style="background:#334155;"><div class="text-xs text-txt2">广告</div><div class="font-bold text-sm" id="mpAdCount">0/8</div></div>
+            <div class="p-2 rounded text-center" style="background:#334155;"><div class="text-xs text-txt2">兑换券</div><div class="c-gold font-bold text-sm" id="mpCouponCount">0</div></div>
+        </div><button class="btn-ghost w-full py-1.5 text-sm mt-2" onclick="watchAd()" id="mWatchAdBtn">看广告领筹码</button></div>
+        <div class="card mb-3"><h3 class="font-bold text-sm mb-2">🎯 邀请好友</h3>
+            <div class="flex items-center gap-2 mb-2"><span class="text-xs text-txt2">邀请码:</span><span class="font-mono font-bold c-gold" id="mInviteCode">------</span><button class="btn-gold text-xs px-2 py-0.5" onclick="copyInviteCode()">复制</button></div>
+            <div class="flex gap-2 mb-2"><input type="text" id="mInputInviteCode" class="inp text-xs flex-1" placeholder="输入邀请码"><button class="btn-gold text-xs px-3 py-1" onclick="doUseInviteCode()">使用</button></div>
+            <div class="text-xs text-txt2">邀请双方各获500筹码+50经验</div></div>
+        <div class="card mb-3"><h3 class="font-bold text-sm mb-2">🎫 我的兑换券</h3><div id="mProfileCoupons" class="space-y-2 text-sm"></div></div>
+        <div class="card"><h3 class="font-bold text-sm mb-2">📊 我的持仓</h3><div id="mProfilePositions" class="text-xs space-y-1"></div></div>
+    </div>
+
+    <!-- 弹窗 -->
+    <div id="createModal" class="modal-mask" style="display:none;"><div class="modal-box"><h3 class="font-bold text-lg mb-3">新建商家</h3><div class="space-y-2"><div><label class="text-sm text-txt2">商家名称</label><input type="text" class="inp mt-1" id="newBizName"></div><div><label class="text-sm text-txt2">商家类型</label><select class="inp mt-1" id="newBizType"><option value="1">餐饮美食</option><option value="2">购物零售</option><option value="3">休闲娱乐</option><option value="4">生活服务</option><option value="5">其他</option></select></div><div><label class="text-sm text-txt2">店铺位置</label><input type="text" class="inp mt-1" id="newBizLocation"></div><div class="flex items-center gap-2"><input type="checkbox" id="newBizVerified"><label class="text-sm text-txt2" for="newBizVerified">平台认证商家（振幅±10%）</label></div></div><div class="flex gap-2 mt-3"><button class="btn-ghost flex-1 py-1.5 text-sm" onclick="hideCreateModal()">取消</button><button class="btn-gold flex-1 py-1.5 text-sm" onclick="createMerchant()">创建</button></div></div></div>
+
+    <div id="closePosModal" class="modal-mask" style="display:none;"><div class="modal-box"><h3 class="font-bold text-lg mb-3">平仓确认</h3><div id="closePosInfo" class="text-sm space-y-1 mb-3"></div><div class="flex gap-2"><button class="btn-ghost flex-1 py-1.5 text-sm" onclick="document.getElementById('closePosModal').style.display='none'">取消</button><button class="btn-dn flex-1 py-1.5 text-sm" id="confirmCloseBtn">确认平仓</button></div></div></div>
+
+    <div id="toast"></div>
+
+    <!-- 大盘K线弹窗 -->
+    <div id="klineModal" class="modal-mask" style="display:none;" onclick="closeKlineModal(event)">
+        <div class="modal-box" style="max-width:800px;" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="font-bold c-gold">📊 大盘K线详情</h3>
+                <button class="text-txt2 hover:text-white text-xl cursor-pointer bg-none border-none leading-none" onclick="closeKlineModal()">&times;</button>
+            </div>
+            <div id="klineChart" style="width:100%;height:350px;"></div>
+            <div class="flex justify-center gap-2 mt-2" id="pcPeriodBar"><span class="period-tag active" data-period="intraday" onclick="switchPeriod('intraday',this)">分时</span><span class="period-tag" data-period="daily" onclick="switchPeriod('daily',this)">日K</span><span class="period-tag" data-period="weekly" onclick="switchPeriod('weekly',this)">周K</span><span class="period-tag" data-period="monthly" onclick="switchPeriod('monthly',this)">月K</span></div>
+        </div>
+    </div>
+
+    <script src="player-app.js"></script>
+</body>
+</html>

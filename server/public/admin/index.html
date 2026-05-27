@@ -1,0 +1,1233 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>口碑竞猜游戏 - 平台后台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#0f1219',
+            card: '#171b27',
+            border: '#252a36',
+            txt: '#e8eaed',
+            txt2: '#8c909f',
+            txt3: '#424754',
+            brand: '#F0B90B',
+            up: '#02C076',
+            down: '#F6465D',
+            info: '#4d8eff'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0f1219; color: #e8eaed; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #171b27; }
+    ::-webkit-scrollbar-thumb { background: #252a36; border-radius: 3px; }
+    .fade-in { animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .stat-card { transition: transform .2s; }
+    .stat-card:hover { transform: translateY(-2px); }
+    .sidebar-item { transition: all .15s; border-left: 3px solid transparent; }
+    .sidebar-item:hover, .sidebar-item.active { background: rgba(240,185,11,.08); border-left-color: #F0B90B; color: #F0B90B; }
+    .modal-overlay { background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    .tag-green { background: rgba(2,192,118,.15); color: #02C076; }
+    .tag-red { background: rgba(246,70,93,.15); color: #F6465D; }
+    .tag-yellow { background: rgba(240,185,11,.15); color: #F0B90B; }
+    .tag-blue { background: rgba(77,142,255,.15); color: #4d8eff; }
+    .tag-gray { background: rgba(140,144,159,.15); color: #8c909f; }
+    input, select, textarea { background: #0f1219; border: 1px solid #252a36; color: #e8eaed; border-radius: 6px; padding: 8px 12px; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: #F0B90B; }
+    button { cursor: pointer; transition: all .15s; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 10px 12px; font-size: 12px; color: #8c909f; font-weight: 500; border-bottom: 1px solid #252a36; text-transform: uppercase; letter-spacing: .5px; }
+    td { padding: 10px 12px; border-bottom: 1px solid #1e222e; font-size: 13px; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .btn { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; border: none; }
+    .btn-brand { background: #F0B90B; color: #0f1219; }
+    .btn-brand:hover { background: #d4a30a; }
+    .btn-green { background: rgba(2,192,118,.15); color: #02C076; border: 1px solid rgba(2,192,118,.3); }
+    .btn-green:hover { background: rgba(2,192,118,.25); }
+    .btn-red { background: rgba(246,70,93,.15); color: #F6465D; border: 1px solid rgba(246,70,93,.3); }
+    .btn-red:hover { background: rgba(246,70,93,.25); }
+    .btn-blue { background: rgba(77,142,255,.15); color: #4d8eff; border: 1px solid rgba(77,142,255,.3); }
+    .btn-blue:hover { background: rgba(77,142,255,.25); }
+    .btn-gray { background: rgba(140,144,159,.15); color: #8c909f; border: 1px solid rgba(140,144,159,.3); }
+    .toast { position: fixed; top: 20px; right: 20px; z-index: 9999; padding: 12px 20px; border-radius: 8px; font-size: 14px; animation: slideIn .3s ease; }
+    .toast-success { background: rgba(2,192,118,.9); color: #fff; }
+    .toast-error { background: rgba(246,70,93,.9); color: #fff; }
+    @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    /* 移动端侧边栏 */
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 200; transform: translateX(-100%); transition: transform .3s ease; }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop { position: fixed; inset: 0; z-index: 199; background: rgba(0,0,0,.5); display: none; }
+    .sidebar-backdrop.show { display: block; }
+    @media (min-width: 768px) {
+      .sidebar { position: static; transform: none; }
+      .sidebar-backdrop { display: none !important; }
+      .mobile-header { display: none !important; }
+    }
+    .mobile-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #131720; border-bottom: 1px solid #252a36; position: sticky; top: 0; z-index: 50; }
+    .hamburger { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; background: rgba(255,255,255,.05); border: 1px solid #252a36; color: #e8eaed; font-size: 18px; }
+    @media (min-width: 768px) { .hamburger { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+  // ========== 全局状态 ==========
+  const API = '/api';
+  let token = localStorage.getItem('admin_token') || '';
+  let currentPage = 'dashboard';
+
+  // ========== 工具函数 ==========
+  async function api(path, options = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(API + path, { ...options, headers });
+    const data = await res.json();
+    if (data.code === 401) { showToast('登录已过期', 'error'); doLogout(); throw new Error('登录已过期'); }
+    if (data.code !== 0) throw new Error(data.msg || '请求失败');
+    return data.data;
+  }
+
+  function showToast(msg, type = 'success') {
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function formatTime(t) {
+    if (!t) return '-';
+    return t.replace('T', ' ').substring(0, 19);
+  }
+
+  function formatNum(n, digits = 2) {
+    if (n == null) return '-';
+    return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  // ========== 登录页 ==========
+  function renderLogin() {
+    document.getElementById('app').innerHTML = `
+      <div class="min-h-screen flex items-center justify-center" style="background: linear-gradient(135deg, #0f1219 0%, #1a1f2e 100%)">
+        <div class="w-full max-w-sm p-8 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+          <div class="text-center mb-8">
+            <div class="w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4" style="background: rgba(240,185,11,.1)">
+              <span class="text-3xl">🛡️</span>
+            </div>
+            <h1 class="text-xl font-bold">口碑竞猜游戏</h1>
+            <p class="text-txt2 text-sm mt-1">平台管理后台</p>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="text-xs text-txt2 block mb-1">手机号</label>
+              <input id="login-phone" type="text" value="13800000001" class="w-full" placeholder="管理员手机号">
+            </div>
+            <div>
+              <label class="text-xs text-txt2 block mb-1">密码</label>
+              <input id="login-pwd" type="password" value="admin123" class="w-full" placeholder="密码">
+            </div>
+            <button onclick="doLogin()" class="w-full py-3 rounded-lg font-bold text-sm btn-brand">登 录</button>
+          </div>
+          <p id="login-err" class="text-down text-xs mt-3 text-center hidden"></p>
+        </div>
+      </div>
+    `;
+  }
+
+  async function doLogin() {
+    const phone = document.getElementById('login-phone').value;
+    const pwd = document.getElementById('login-pwd').value;
+    try {
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ phone, password: pwd }) });
+      if (data.user.role !== 'admin') { throw new Error('仅管理员可登录后台'); }
+      token = data.token;
+      localStorage.setItem('admin_token', token);
+      renderMain();
+    } catch (e) {
+      const err = document.getElementById('login-err');
+      err.textContent = e.message;
+      err.classList.remove('hidden');
+    }
+  }
+
+  // ========== 主框架 ==========
+  function renderMain() {
+    document.getElementById('app').innerHTML = `
+      <div class="flex h-screen overflow-hidden">
+        <!-- 移动端遮罩 -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+        <!-- 侧边栏 -->
+        <div id="sidebar" class="sidebar w-52 flex-shrink-0 flex flex-col md:relative" style="background: #131720; border-right: 1px solid #252a36">
+          <div class="p-4 flex items-center gap-2 border-b border-border">
+            <span class="text-xl">🛡️</span>
+            <div>
+              <div class="font-bold text-sm">口碑后台</div>
+              <div class="text-xs text-txt3">Admin Panel</div>
+            </div>
+          </div>
+          <nav class="flex-1 py-2">
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='dashboard'?'active':''}" onclick="switchPage('dashboard')">📊 数据看板</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='merchants'?'active':''}" onclick="switchPage('merchants')">🏪 商家管理</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='users'?'active':''}" onclick="switchPage('users')">👥 用户管理</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='trades'?'active':''}" onclick="switchPage('trades')">📈 竞猜监控</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='config'?'active':''}" onclick="switchPage('config')">⚙️ 游戏参数</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='invites'?'active':''}" onclick="switchPage('invites')">🎫 邀请码</div>
+            <div class="sidebar-item px-4 py-3 cursor-pointer text-sm ${currentPage==='logs'?'active':''}" onclick="switchPage('logs')">📋 操作日志</div>
+          </nav>
+          <div class="p-4 border-t border-border">
+            <button onclick="doLogout()" class="text-txt2 text-xs hover:text-down">退出登录</button>
+          </div>
+        </div>
+        <!-- 内容区 -->
+        <div class="flex-1 overflow-auto flex flex-col">
+          <!-- 移动端顶栏 -->
+          <div class="mobile-header">
+            <div class="hamburger" onclick="openSidebar()">☰</div>
+            <div class="font-bold text-sm">🛡️ 口碑后台</div>
+          </div>
+          <div class="flex-1 overflow-auto p-4 md:p-6" id="page-content">
+            加载中...
+          </div>
+        </div>
+      </div>
+    `;
+    switchPage(currentPage);
+  }
+
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebar-backdrop').classList.add('show');
+  }
+
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-backdrop').classList.remove('show');
+  }
+
+  function switchPage(page) {
+    currentPage = page;
+    closeSidebar();
+    // 更新侧边栏高亮
+    document.querySelectorAll('.sidebar-item').forEach(el => {
+      el.classList.toggle('active', el.textContent.includes(
+        page==='dashboard'?'数据看板':page==='merchants'?'商家管理':page==='users'?'用户管理':page==='trades'?'竞猜监控':page==='config'?'游戏参数':page==='invites'?'邀请码':'操作日志'
+      ));
+    });
+    const renderers = { dashboard: renderDashboard, merchants: renderMerchants, users: renderUsers, trades: renderTrades, config: renderConfig, invites: renderInvites, logs: renderLogs };
+    if (renderers[page]) renderers[page]();
+  }
+
+  function doLogout() {
+    token = '';
+    localStorage.removeItem('admin_token');
+    renderLogin();
+  }
+
+  // ========== 数据看板 ==========
+  async function renderDashboard() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/dashboard');
+      const stats = data.stats || {};
+      const recentTrades = data.recentTrades || [];
+
+      // 映射后端数据字段
+      const s = {
+        totalUsers: data.total_users || 0,
+        players: (data.total_users || 0) - (data.total_merchants || 0),
+        merchants: data.total_merchants || 0,
+        activeUsers: data.today_new_users || 0,
+        totalTrades: data.total_orders || 0,
+        openPositions: data.open_positions || 0,
+        totalChips: data.total_chips || 0
+      };
+      const topMerchants = data.top_merchants || [];
+      const recentOrders = data.recent_orders || [];
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <h2 class="text-lg font-bold mb-6">📊 数据看板</h2>
+          <!-- 统计卡片 -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
+            <div class="stat-card p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">总用户数</div>
+              <div class="text-2xl font-bold text-brand">${s.totalUsers}</div>
+              <div class="text-xs text-txt3 mt-1">商家 ${s.merchants}</div>
+            </div>
+            <div class="stat-card p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">今日新增</div>
+              <div class="text-2xl font-bold text-up">${s.activeUsers}</div>
+              <div class="text-xs text-txt3 mt-1">今日注册</div>
+            </div>
+            <div class="stat-card p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">总竞猜量</div>
+              <div class="text-2xl font-bold text-info">${s.totalTrades}</div>
+              <div class="text-xs text-txt3 mt-1">参与记录 ${s.openPositions}</div>
+            </div>
+            <div class="stat-card p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">筹码总量</div>
+              <div class="text-2xl font-bold" style="color: #a78bfa">${formatNum(s.totalChips, 0)}</div>
+              <div class="text-xs text-txt3 mt-1">流通中</div>
+            </div>
+          </div>
+          <!-- 图表区域 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-3">竞猜趋势（近7天）</div>
+              <div id="chart-trade-trend" style="height: 250px"></div>
+            </div>
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-3">用户增长趋势</div>
+              <div id="chart-user-growth" style="height: 250px"></div>
+            </div>
+          </div>
+          <!-- 热门商家 + 最近竞猜 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-3">🔥 热门商家</div>
+            <div class="overflow-x-auto">
+              <table>
+                <thead><tr><th>商家</th><th>口碑</th><th>人气</th><th>分类</th><th>参与记录</th></tr></thead>
+                <tbody>
+                  ${topMerchants.length === 0 ? '<tr><td colspan="5" class="text-center text-txt3 py-4">暂无数据</td></tr>' :
+                    topMerchants.map(m => `
+                      <tr>
+                        <td class="font-medium">${m.name}</td>
+                        <td class="font-mono text-brand">${formatNum(m.reputation)}</td>
+                        <td class="font-mono text-up">${formatNum(m.popularity)}</td>
+                        <td><span class="tag tag-blue">${m.category || '-'}</span></td>
+                        <td class="font-mono">${m.open_positions || 0}</td>
+                      </tr>
+                    `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-3">📋 最近竞猜</div>
+              <div class="overflow-x-auto">
+              <table>
+                <thead><tr><th>时间</th><th>玩家</th><th>商家</th><th>方向</th><th>倍数</th></tr></thead>
+                <tbody>
+                  ${recentOrders.length === 0 ? '<tr><td colspan="5" class="text-center text-txt3 py-4">暂无竞猜记录</td></tr>' :
+                    recentOrders.map(t => `
+                      <tr>
+                        <td class="text-txt2 text-xs">${formatTime(t.created_at)}</td>
+                        <td>${t.user_name || t.user_id}</td>
+                        <td>${t.merchant_name || t.merchant_id}</td>
+                        <td><span class="tag ${t.direction==='long'?'tag-green':'tag-red'}">${t.direction==='long'?'我看好':'不看好'}</span></td>
+                        <td>${t.leverage}x</td>
+                      </tr>
+                    `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 渲染图表
+      setTimeout(() => renderCharts(data), 100);
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  function renderCharts(dashboardData) {
+    const trend7d = dashboardData.trend_7d || [];
+    const days = trend7d.map(d => d.date.substring(5));
+    const orderCounts = trend7d.map(d => d.orders);
+    const volumes = trend7d.map(d => d.volume);
+
+    // 竞猜趋势图
+    const tradeChart = echarts.init(document.getElementById('chart-trade-trend'));
+    tradeChart.setOption({
+      backgroundColor: 'transparent',
+      grid: { top: 20, right: 20, bottom: 30, left: 50 },
+      xAxis: { type: 'category', data: days.length > 0 ? days : ['暂无数据'], axisLine: { lineStyle: { color: '#252a36' } }, axisLabel: { color: '#8c909f', fontSize: 11 } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1e222e' } }, axisLabel: { color: '#8c909f', fontSize: 11 } },
+      series: [
+        { name: '竞猜数', type: 'bar', data: orderCounts.length > 0 ? orderCounts : [0], itemStyle: { color: '#F0B90B', borderRadius: [4,4,0,0] }, barWidth: 20 },
+        { name: '竞猜额', type: 'line', data: volumes.length > 0 ? volumes : [0], smooth: true, lineStyle: { color: '#4d8eff' }, itemStyle: { color: '#4d8eff' }, symbol: 'circle', symbolSize: 6, yAxisIndex: 0 }
+      ],
+      tooltip: { trigger: 'axis', backgroundColor: '#171b27', borderColor: '#252a36', textStyle: { color: '#e8eaed', fontSize: 12 } }
+    });
+
+    // 用户增长图 — 从total_users推算
+    const userChart = echarts.init(document.getElementById('chart-user-growth'));
+    userChart.setOption({
+      backgroundColor: 'transparent',
+      grid: { top: 20, right: 20, bottom: 30, left: 50 },
+      xAxis: { type: 'category', data: days.length > 0 ? days : ['暂无数据'], axisLine: { lineStyle: { color: '#252a36' } }, axisLabel: { color: '#8c909f', fontSize: 11 } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1e222e' } }, axisLabel: { color: '#8c909f', fontSize: 11 } },
+      series: [
+        { name: '日竞猜数', type: 'line', data: orderCounts.length > 0 ? orderCounts : [0], smooth: true, areaStyle: { color: 'rgba(2,192,118,.1)' }, lineStyle: { color: '#02C076' }, itemStyle: { color: '#02C076' }, symbol: 'circle', symbolSize: 6 }
+      ],
+      tooltip: { trigger: 'axis', backgroundColor: '#171b27', borderColor: '#252a36', textStyle: { color: '#e8eaed', fontSize: 12 } }
+    });
+  }
+
+  // ========== 商家管理 ==========
+  async function renderMerchants() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/merchants');
+      const merchants = data.list || [];
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-lg font-bold">🏪 商家管理</h2>
+            <div class="flex gap-2">
+              <select id="merchant-filter" onchange="renderMerchants()" class="text-sm py-1.5 px-3 rounded-lg" style="background: #171b27; border: 1px solid #252a36; color: #e8eaed">
+                <option value="">全部状态</option>
+                <option value="pending">待审核</option>
+                <option value="approved">已通过</option>
+                <option value="rejected">已拒绝</option>
+                <option value="banned">已封禁</option>
+              </select>
+            </div>
+          </div>
+          <div class="rounded-xl overflow-x-auto" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>ID</th><th>商家名</th><th>分类</th><th>口碑指数</th><th>状态</th><th>入驻时间</th><th>操作</th></tr></thead>
+              <tbody>
+                ${merchants.length === 0 ? '<tr><td colspan="7" class="text-center text-txt3 py-8">暂无商家</td></tr>' :
+                  merchants.map(m => {
+                    const statusMap = { pending: ['待审核','tag-yellow'], approved: ['已通过','tag-green'], rejected: ['已拒绝','tag-red'], banned: ['已封禁','tag-gray'] };
+                    const [label, cls] = statusMap[m.status] || ['未知','tag-gray'];
+                    return `
+                      <tr>
+                        <td class="text-txt2 font-mono text-xs">${m.id}</td>
+                        <td class="font-medium">${m.name}</td>
+                        <td><span class="tag tag-blue">${m.category || '-'}</span></td>
+                        <td class="font-mono">${formatNum(m.reputation)}</td>
+                        <td><span class="tag ${cls}">${label}</span></td>
+                        <td class="text-txt2 text-xs">${formatTime(m.created_at)}</td>
+                        <td class="space-x-1">
+                          <button class="btn btn-blue text-xs" onclick="showMerchantDetail('${m.id}')">详情</button>
+                          ${m.status === 'pending' ? `
+                            <button class="btn btn-green text-xs" onclick="reviewMerchant('${m.id}','approved')">通过</button>
+                            <button class="btn btn-red text-xs" onclick="reviewMerchant('${m.id}','rejected')">拒绝</button>
+                          ` : ''}
+                          ${m.status === 'approved' ? `<button class="btn btn-red text-xs" onclick="reviewMerchant('${m.id}','banned')">封禁</button>` : ''}
+                          ${m.status === 'banned' ? `<button class="btn btn-green text-xs" onclick="reviewMerchant('${m.id}','approved')">解封</button>` : ''}
+                          ${m.status === 'rejected' ? `<button class="btn btn-green text-xs" onclick="reviewMerchant('${m.id}','approved')">重新通过</button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 价格测试面板 -->
+          <div style="background:#0e131e;border-radius:16px;padding:24px;margin:20px 0;border:1px solid rgba(240,185,11,.2)">
+            <h3 style="font-size:18px;font-weight:700;color:#F0B90B;margin-bottom:16px">🧪 价格引擎测试面板</h3>
+            <p style="color:#8c909f;font-size:12px;margin-bottom:16px">模拟竞猜/评价产生的价格压力，测试K线浮动</p>
+
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+              <div style="flex:1;min-width:200px">
+                <label style="color:#8c909f;font-size:11px;display:block;margin-bottom:4px">目标商家</label>
+                <select id="testMerchant" style="width:100%;padding:10px;background:#1b202b;border:1px solid #424754;border-radius:8px;color:#dee2f2;font-size:13px">
+                  <option value="">— 选择商家 —</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:120px">
+                <label style="color:#8c909f;font-size:11px;display:block;margin-bottom:4px">压力类型</label>
+                <select id="testType" style="width:100%;padding:10px;background:#1b202b;border:1px solid #424754;border-radius:8px;color:#dee2f2;font-size:13px">
+                  <option value="buy">看好压力（涨）</option>
+                  <option value="sell">不看好压力（跌）</option>
+                  <option value="review_good">5星好评（涨）</option>
+                  <option value="review_bad">1星差评（跌）</option>
+                  <option value="custom">自定义压力</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:120px">
+                <label style="color:#8c909f;font-size:11px;display:block;margin-bottom:4px">自定义压力值</label>
+                <input id="testPressure" type="number" value="5" step="0.1" style="width:100%;padding:10px;background:#1b202b;border:1px solid #424754;border-radius:8px;color:#dee2f2;font-size:13px" placeholder="正=涨 负=跌">
+              </div>
+            </div>
+
+            <!-- 快捷按钮 -->
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+              <button onclick="quickTest('buy_small')" style="padding:8px 16px;background:rgba(2,192,118,.15);color:#02C076;border:1px solid rgba(2,192,118,.25);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">📈 小额看好 (压力+2)</button>
+              <button onclick="quickTest('buy_big')" style="padding:8px 16px;background:rgba(2,192,118,.25);color:#02C076;border:1px solid rgba(2,192,118,.35);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">📈📈 大额看好 (压力+20)</button>
+              <button onclick="quickTest('sell_small')" style="padding:8px 16px;background:rgba(246,70,93,.15);color:#F6465D;border:1px solid rgba(246,70,93,.25);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">📉 小额不看好 (压力-2)</button>
+              <button onclick="quickTest('sell_big')" style="padding:8px 16px;background:rgba(246,70,93,.25);color:#F6465D;border:1px solid rgba(246,70,93,.35);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">📉📉 大额不看好 (压力-20)</button>
+              <button onclick="quickTest('review_good')" style="padding:8px 16px;background:rgba(77,142,255,.15);color:#4d8eff;border:1px solid rgba(77,142,255,.25);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">⭐ 5星好评 (+5)</button>
+              <button onclick="quickTest('review_bad')" style="padding:8px 16px;background:rgba(160,80,255,.15);color:#a050ff;border:1px solid rgba(160,80,255,.25);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600">💔 1星差评 (-5)</button>
+            </div>
+
+            <div style="display:flex;gap:12px;align-items:center">
+              <button onclick="sendTestPressure()" style="padding:10px 28px;background:linear-gradient(135deg,#F0B90B,#F6465D);color:#fff;border:none;border-radius:24px;cursor:pointer;font-size:14px;font-weight:700">🚀 推送压力</button>
+              <span id="testStatus" style="color:#8c909f;font-size:12px"></span>
+            </div>
+
+            <div id="testLog" style="margin-top:16px;max-height:200px;overflow-y:auto;font-size:11px;color:#8c909f;font-family:monospace"></div>
+          </div>
+        </div>
+      `;
+
+      // 初始化商家下拉框
+      initTestPanel(merchants);
+
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  async function reviewMerchant(id, action) {
+    const actionNames = { approved: '通过', rejected: '拒绝', banned: '封禁' };
+    if (!confirm(`确认${actionNames[action]}此商家？`)) return;
+    try {
+      if (action === 'banned') {
+        // 封禁走单独的ban接口
+        await api(`/admin/merchants/${id}/ban`, { method: 'PUT', body: JSON.stringify({ action: 'ban' }) });
+      } else {
+        // 通过/拒绝走review接口
+        const apiAction = action === 'approved' ? 'approve' : 'reject';
+        await api(`/admin/merchants/${id}/review`, { method: 'PUT', body: JSON.stringify({ action: apiAction }) });
+      }
+      showToast(`商家已${actionNames[action]}`);
+      renderMerchants();
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  async function showMerchantDetail(id) {
+    try {
+      const data = await api(`/admin/merchants/${id}`);
+      const m = data.merchant || data;
+      const prizes = data.prizes || m.prizes || [];
+      const statusMap = { pending: ['待审核','tag-yellow'], approved: ['已通过','tag-green'], rejected: ['已拒绝','tag-red'], banned: ['已封禁','tag-gray'] };
+      const [label, cls] = statusMap[m.status] || ['未知','tag-gray'];
+
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay fixed inset-0 z-50 flex items-center justify-center';
+      overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+      overlay.innerHTML = `
+        <div class="w-full max-w-2xl max-h-[80vh] overflow-auto rounded-xl p-6" style="background: #171b27; border: 1px solid #252a36">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-bold">🏪 ${m.name}</h3>
+            <button onclick="this.closest('.modal-overlay').remove()" class="text-txt2 hover:text-txt text-xl">&times;</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+            <div><span class="text-txt2 text-xs">ID</span><div class="font-mono text-sm">${m.id}</div></div>
+            <div><span class="text-txt2 text-xs">状态</span><div><span class="tag ${cls}">${label}</span></div></div>
+            <div><span class="text-txt2 text-xs">分类</span><div>${m.category || '-'}</div></div>
+            <div><span class="text-txt2 text-xs">口碑指数</span><div class="font-mono text-brand">${formatNum(m.reputation)}</div></div>
+            <div><span class="text-txt2 text-xs">地址</span><div>${m.address || '-'}</div></div>
+            <div><span class="text-txt2 text-xs">电话</span><div>${m.phone || '-'}</div></div>
+            <div class="col-span-2"><span class="text-txt2 text-xs">简介</span><div class="text-sm mt-1">${m.description || '-'}</div></div>
+            <div><span class="text-txt2 text-xs">入驻时间</span><div class="text-xs">${formatTime(m.created_at)}</div></div>
+            <div><span class="text-txt2 text-xs">拥有者</span><div class="text-xs">${m.owner_id || '-'}</div></div>
+          </div>
+          ${prizes.length > 0 ? `
+            <div class="border-t border-border pt-4">
+              <div class="text-sm font-bold mb-3">🎰 奖池配置</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                ${prizes.map(p => {
+                  const tierMap = { common: ['普通','#8c909f'], rare: ['稀有','#4d8eff'], epic: ['史诗','#a78bfa'], legendary: ['传说','#F0B90B'], supreme: ['至尊','#F6465D'] };
+                  const [tierName, tierColor] = tierMap[p.tier] || [p.tier, '#8c909f'];
+                  return `<div class="text-center p-3 rounded-lg" style="background: rgba(140,144,159,.08); border: 1px solid rgba(140,144,159,.2)">
+                    <div class="text-xs font-bold" style="color: ${tierColor}">${tierName}</div>
+                    <div class="text-lg font-bold mt-1">${p.chip_cost}</div>
+                    <div class="text-xs text-txt3">筹码</div>
+                    <div class="text-xs text-txt2 mt-1">${p.prize_name || '-'}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : '<div class="text-txt3 text-sm border-t border-border pt-4">暂未配置奖池</div>'}
+        </div>
+      `;
+      document.body.appendChild(overlay);
+    } catch (e) {
+      showToast('加载商家详情失败: ' + e.message, 'error');
+    }
+  }
+
+  // ========== 用户管理 ==========
+  async function renderUsers() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/users');
+      const users = data.list || [];
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-lg font-bold">👥 用户管理</h2>
+            <div class="flex gap-2 flex-wrap">
+              <select id="user-role-filter" onchange="filterUsers()" class="text-sm py-1.5 px-3 rounded-lg" style="background: #171b27; border: 1px solid #252a36; color: #e8eaed">
+                <option value="">全部角色</option>
+                <option value="player">玩家</option>
+                <option value="merchant">商家</option>
+                <option value="admin">管理员</option>
+              </select>
+              <input id="user-search" placeholder="搜索手机号/昵称" class="text-sm py-1.5 px-3 w-full sm:w-48" oninput="filterUsers()">
+            </div>
+          </div>
+          <div class="rounded-xl overflow-x-auto" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>ID</th><th>昵称</th><th>手机号</th><th>角色</th><th>筹码</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+              <tbody id="users-tbody">
+                ${users.map(u => renderUserRow(u)).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      window._allUsers = users;
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  function renderUserRow(u) {
+    const roleMap = { player: ['玩家','tag-blue'], merchant: ['商家','tag-yellow'], admin: ['管理员','tag-brand'] };
+    const [rLabel, rCls] = roleMap[u.role] || ['未知','tag-gray'];
+    const statusLabel = u.status === 'banned' ? ['封禁','tag-red'] : u.is_verified ? ['认证','tag-blue'] : ['正常','tag-green'];
+    const [sLabel, sCls] = statusLabel;
+    return `
+      <tr data-role="${u.role}" data-phone="${u.phone||''}" data-name="${u.nickname||''}">
+        <td class="text-txt2 font-mono text-xs">${u.id}</td>
+        <td>${u.nickname || '-'}</td>
+        <td class="text-txt2">${u.phone || '-'}</td>
+        <td><span class="tag ${rCls}">${rLabel}</span></td>
+        <td class="font-mono text-brand">${formatNum(u.chips, 0)}</td>
+        <td><span class="tag ${sCls}">${sLabel}</span></td>
+        <td class="text-txt2 text-xs">${formatTime(u.created_at)}</td>
+        <td class="space-x-1">
+          ${u.role === 'player' ? `
+            ${u.status === 'banned' ?
+              `<button class="btn btn-green text-xs" onclick="banUser('${u.id}','active')">解封</button>` :
+              `<button class="btn btn-red text-xs" onclick="banUser('${u.id}','banned')">封禁</button>`
+            }
+            <button class="btn btn-blue text-xs" onclick="adjustChips('${u.id}',${u.chips||0})">筹码</button>
+            ${!u.is_verified ? `<button class="btn text-xs" style="background:rgba(167,139,250,.15);color:#a78bfa;border:1px solid rgba(167,139,250,.3)" onclick="certifyUser('${u.id}')">认证</button>` : ''}
+          ` : ''}
+        </td>
+      </tr>
+    `;
+  }
+
+  function filterUsers() {
+    const role = document.getElementById('user-role-filter').value;
+    const search = document.getElementById('user-search').value.toLowerCase();
+    const rows = document.querySelectorAll('#users-tbody tr');
+    rows.forEach(row => {
+      const matchRole = !role || row.dataset.role === role;
+      const matchSearch = !search || row.dataset.phone.includes(search) || row.dataset.name.toLowerCase().includes(search);
+      row.style.display = (matchRole && matchSearch) ? '' : 'none';
+    });
+  }
+
+  async function banUser(id, action) {
+    const msg = action === 'banned' ? '封禁' : '解封';
+    if (!confirm(`确认${msg}此用户？`)) return;
+    try {
+      const apiAction = action === 'banned' ? 'ban' : 'unban';
+      await api(`/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ action: apiAction }) });
+      showToast(`用户已${msg}`);
+      renderUsers();
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  async function certifyUser(id) {
+    if (!confirm('确认认证此用户？认证后涨跌限幅为±10%')) return;
+    try {
+      await api(`/admin/users/${id}/verify`, { method: 'PUT', body: JSON.stringify({ verified: true }) });
+      showToast('用户已认证');
+      renderUsers();
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  function adjustChips(id, current) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay fixed inset-0 z-50 flex items-center justify-center';
+    overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+    overlay.innerHTML = `
+      <div class="w-full max-w-sm rounded-xl p-6" style="background: #171b27; border: 1px solid #252a36">
+        <h3 class="font-bold mb-4">调整筹码</h3>
+        <div class="text-sm text-txt2 mb-2">当前筹码: <span class="text-brand font-mono">${formatNum(current, 0)}</span></div>
+        <div class="mb-3">
+          <label class="text-xs text-txt2 block mb-1">调整方式</label>
+          <select id="chip-action" class="w-full text-sm">
+            <option value="add">增加</option>
+            <option value="set">设为</option>
+            <option value="deduct">扣除</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-txt2 block mb-1">数量</label>
+          <input id="chip-amount" type="number" class="w-full text-sm" placeholder="输入数量" value="1000">
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-brand flex-1" onclick="doAdjustChips('${id}')">确认</button>
+          <button class="btn btn-gray flex-1" onclick="this.closest('.modal-overlay').remove()">取消</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+  }
+
+  async function doAdjustChips(id) {
+    const action = document.getElementById('chip-action').value;
+    const amount = parseInt(document.getElementById('chip-amount').value);
+    if (!amount || amount <= 0) return showToast('请输入有效数量', 'error');
+    try {
+      let delta;
+      if (action === 'add') delta = amount;
+      else if (action === 'deduct') delta = -amount;
+      else delta = amount; // 'set' mode — 后端暂只支持增减
+      await api(`/admin/users/${id}/chips`, { method: 'PUT', body: JSON.stringify({ amount: delta, reason: `管理员${action==='add'?'增加':action==='deduct'?'扣除':'设置'}筹码${amount}` }) });
+      showToast('筹码已调整');
+      document.querySelector('.modal-overlay').remove();
+      renderUsers();
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  // ========== 竞猜监控 ==========
+  async function renderTrades() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      // 获取参与记录数据
+      const positionsData = await api('/admin/positions');
+      const positions = positionsData.list || [];
+      // 获取订单数据
+      const ordersData = await api('/admin/orders');
+      const orders = ordersData.list || [];
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <h2 class="text-lg font-bold mb-6">📈 竞猜监控</h2>
+          <!-- 竞猜统计 -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
+            <div class="p-4 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">当前参与记录</div>
+              <div class="text-xl font-bold text-brand">${positions.length}</div>
+            </div>
+            <div class="p-4 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">总订单数</div>
+              <div class="text-xl font-bold text-info">${orders.length}</div>
+            </div>
+            <div class="p-4 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">总参与金豆</div>
+              <div class="text-xl font-bold text-up">${formatNum(positions.reduce((s,p) => s + (p.margin||0), 0))}</div>
+            </div>
+            <div class="p-4 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-txt2 text-xs mb-1">异常预警</div>
+              <div class="text-xl font-bold text-down">0</div>
+            </div>
+          </div>
+          <!-- Tab切换 -->
+          <div class="flex gap-2 mb-4">
+            <button id="tab-positions" class="btn btn-brand text-xs" onclick="showTradeTab('positions')">当前参与记录</button>
+            <button id="tab-orders" class="btn btn-gray text-xs" onclick="showTradeTab('orders')">历史订单</button>
+          </div>
+          <!-- 参与记录列表 -->
+          <div id="trade-positions" class="rounded-xl overflow-x-auto" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>订单ID</th><th>玩家</th><th>商家</th><th>方向</th><th>倍数</th><th>参与金豆</th><th>参与热度</th><th>数量</th><th>时间</th><th>状态</th></tr></thead>
+              <tbody>
+                ${positions.length === 0 ? '<tr><td colspan="10" class="text-center text-txt3 py-6">暂无参与记录</td></tr>' :
+                  positions.map(p => `
+                    <tr>
+                      <td class="text-txt2 font-mono text-xs">${p.id}</td>
+                      <td>${p.user_name || p.user_id}</td>
+                      <td>${p.merchant_name || p.merchant_id}</td>
+                      <td><span class="tag ${p.direction==='long'?'tag-green':'tag-red'}">${p.direction==='long'?'我看好':'不看好'}</span></td>
+                      <td>${p.leverage}x</td>
+                      <td class="font-mono">${formatNum(p.margin)}</td>
+                      <td class="font-mono">${formatNum(p.open_price)}</td>
+                      <td class="font-mono">${formatNum(p.quantity)}</td>
+                      <td class="text-txt2 text-xs">${formatTime(p.created_at)}</td>
+                      <td><span class="tag tag-yellow">参与记录中</span></td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <!-- 订单列表 -->
+          <div id="trade-orders" class="rounded-xl overflow-x-auto hidden" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>订单ID</th><th>玩家</th><th>商家</th><th>方向</th><th>倍数</th><th>参与金豆</th><th>参与热度</th><th>结算热度</th><th>盈亏</th><th>时间</th></tr></thead>
+              <tbody>
+                ${orders.length === 0 ? '<tr><td colspan="10" class="text-center text-txt3 py-6">暂无历史订单</td></tr>' :
+                  orders.map(o => {
+                    const pnl = o.pnl != null ? o.pnl : (o.close_price ? (o.direction === 'long' ? (o.close_price - o.open_price) * (o.quantity || 1) : (o.open_price - o.close_price) * (o.quantity || 1)) : null);
+                    return `
+                      <tr>
+                        <td class="text-txt2 font-mono text-xs">${o.id}</td>
+                        <td>${o.user_name || o.user_id}</td>
+                        <td>${o.merchant_name || o.merchant_id}</td>
+                        <td><span class="tag ${o.direction==='long'?'tag-green':'tag-red'}">${o.direction==='long'?'我看好':'不看好'}</span></td>
+                        <td>${o.leverage}x</td>
+                        <td class="font-mono">${formatNum(o.margin)}</td>
+                        <td class="font-mono">${formatNum(o.open_price)}</td>
+                        <td class="font-mono">${formatNum(o.close_price)}</td>
+                        <td class="font-mono ${pnl > 0 ? 'text-up' : pnl < 0 ? 'text-down' : 'text-txt2'}">${pnl != null ? formatNum(pnl) : '-'}</td>
+                        <td class="text-txt2 text-xs">${formatTime(o.created_at)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  function showTradeTab(tab) {
+    document.getElementById('trade-positions').classList.toggle('hidden', tab !== 'positions');
+    document.getElementById('trade-orders').classList.toggle('hidden', tab !== 'orders');
+    document.getElementById('tab-positions').className = `btn ${tab==='positions'?'btn-brand':'btn-gray'} text-xs`;
+    document.getElementById('tab-orders').className = `btn ${tab==='orders'?'btn-brand':'btn-gray'} text-xs`;
+  }
+
+  // ========== 游戏参数 ==========
+  async function renderConfig() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/config');
+      const config = data.config || {};
+
+      const lr = config.leverageFeeRate || {'1':1,'5':1,'10':1.5,'20':2,'50':3};
+      const pl = config.priceLimit || {};
+      const dc = config.dailyCheckin || {};
+      const tasks = config.tasks || {};
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <h2 class="text-lg font-bold mb-6">⚙️ 游戏参数</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <!-- 倍数费率 -->
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-4">📊 倍数费率系数</div>
+              <div class="space-y-3">
+                ${Object.entries(lr).map(([k,v]) => `
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-txt2">${k}x 倍数</span>
+                    <input type="number" step="0.1" value="${v}" class="w-24 text-right text-sm" id="leverage-${k}">
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <!-- 涨跌限幅 -->
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-4">📈 涨跌限幅</div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">认证用户 ±%</span>
+                  <input type="number" step="1" value="${(pl.verified || 0.1) * 100}" class="w-24 text-right text-sm" id="config-certified-limit">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">普通用户 ±%</span>
+                  <input type="number" step="1" value="${(pl.normal || 0.2) * 100}" class="w-24 text-right text-sm" id="config-normal-limit">
+                </div>
+              </div>
+            </div>
+            <!-- 系统参数 -->
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-4">🎛️ 系统参数</div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">系统总盘上限</span>
+                  <input type="number" step="1000" value="${config.totalPoolLimit || 10000}" class="w-32 text-right text-sm" id="config-total-cap">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">人气值下限</span>
+                  <input type="number" step="0.1" value="${config.popularityFloor || 0.1}" class="w-24 text-right text-sm" id="config-min-rep">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">冷启动保护阈值</span>
+                  <input type="number" step="1" value="${config.coldStartThreshold || 2}" class="w-24 text-right text-sm" id="config-cold-start">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">冷启动权重(%)</span>
+                  <input type="number" step="0.5" value="${(config.coldStartWeight || 0.01) * 100}" class="w-24 text-right text-sm" id="config-cold-weight">
+                </div>
+              </div>
+            </div>
+            <!-- 筹码配置 -->
+            <div class="p-5 rounded-xl" style="background: #171b27; border: 1px solid #252a36">
+              <div class="text-sm font-bold mb-4">💰 筹码配置</div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">新用户赠送</span>
+                  <input type="number" step="100" value="${dc.chips || 100}" class="w-24 text-right text-sm" id="config-daily-checkin">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">连续签到奖励</span>
+                  <input type="number" step="10" value="${dc.streakBonus || 50}" class="w-24 text-right text-sm" id="config-weekly-bonus">
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-txt2">竞猜任务奖励</span>
+                  <input type="number" step="10" value="${tasks.trade?.chips || 200}" class="w-24 text-right text-sm" id="config-trade-chips">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-6 flex justify-end">
+            <button onclick="saveConfig()" class="btn btn-brand px-8 py-2.5">保存参数</button>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  async function saveConfig() {
+    const config = {
+      leverageFeeRate: {},
+      priceLimit: {
+        verified: parseFloat(document.getElementById('config-certified-limit').value) / 100,
+        normal: parseFloat(document.getElementById('config-normal-limit').value) / 100
+      },
+      totalPoolLimit: parseInt(document.getElementById('config-total-cap').value),
+      popularityFloor: parseFloat(document.getElementById('config-min-rep').value),
+      coldStartThreshold: parseInt(document.getElementById('config-cold-start').value),
+      coldStartWeight: parseFloat(document.getElementById('config-cold-weight').value) / 100,
+      dailyCheckin: {
+        chips: parseInt(document.getElementById('config-daily-checkin').value),
+        streakBonus: parseInt(document.getElementById('config-weekly-bonus').value)
+      },
+      tasks: {
+        trade: { chips: parseInt(document.getElementById('config-trade-chips').value), xp: 10, desc: '完成一次竞猜' }
+      }
+    };
+    ['1','5','10','20','50'].forEach(k => {
+      config.leverageFeeRate[k] = parseFloat(document.getElementById('leverage-'+k).value);
+    });
+    try {
+      await api('/admin/config', { method: 'PUT', body: JSON.stringify(config) });
+      showToast('参数保存成功');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  // ========== 邀请码管理 ==========
+  let invitePage = 1;
+  let inviteStatusFilter = '';
+
+  async function renderInvites() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/invite-codes?page=' + invitePage + (inviteStatusFilter ? '&status=' + inviteStatusFilter : ''));
+      const codes = data.list || [];
+      const stats = data.stats || {};
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <h2 class="text-lg font-bold mb-6">🎫 邀请码管理</h2>
+
+          <!-- 统计概览 -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="stat-card p-4 rounded-xl" style="background:#171b27;border:1px solid #252a36">
+              <div class="text-2xl font-bold text-brand">${stats.active || 0}</div>
+              <div class="text-xs text-txt2 mt-1">可用邀请码</div>
+            </div>
+            <div class="stat-card p-4 rounded-xl" style="background:#171b27;border:1px solid #252a36">
+              <div class="text-2xl font-bold text-txt3">${stats.used || 0}</div>
+              <div class="text-xs text-txt2 mt-1">已使用</div>
+            </div>
+            <div class="stat-card p-4 rounded-xl" style="background:#171b27;border:1px solid #252a36">
+              <div class="text-2xl font-bold text-down">${stats.expired || 0}</div>
+              <div class="text-xs text-txt2 mt-1">已过期</div>
+            </div>
+          </div>
+
+          <!-- 生成区 -->
+          <div class="p-4 rounded-xl mb-6" style="background:#171b27;border:1px solid #252a36">
+            <h3 class="text-sm font-bold mb-3">批量生成邀请码</h3>
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <label class="text-xs text-txt2 block mb-1">数量</label>
+                <select id="inviteCount" class="text-sm" style="min-width:80px">
+                  <option value="1">1 个</option>
+                  <option value="10" selected>10 个</option>
+                  <option value="20">20 个</option>
+                  <option value="50">50 个</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-txt2 block mb-1">有效期</label>
+                <select id="inviteExpires" class="text-sm" style="min-width:80px">
+                  <option value="1">1 天</option>
+                  <option value="3">3 天</option>
+                  <option value="7">7 天</option>
+                </select>
+              </div>
+              <button onclick="generateInvites()" class="btn btn-brand text-sm">生成邀请码</button>
+            </div>
+            <div id="inviteGenResult" class="mt-3 text-sm" style="display:none"></div>
+          </div>
+
+          <!-- 筛选 -->
+          <div class="flex gap-2 mb-4">
+            <button onclick="filterInvites('')" class="btn ${!inviteStatusFilter?'btn-brand':'btn-gray'} text-xs">全部</button>
+            <button onclick="filterInvites('active')" class="btn ${inviteStatusFilter==='active'?'btn-green':'btn-gray'} text-xs">可用</button>
+            <button onclick="filterInvites('used')" class="btn ${inviteStatusFilter==='used'?'btn-blue':'btn-gray'} text-xs">已用</button>
+            <button onclick="filterInvites('expired')" class="btn ${inviteStatusFilter==='expired'?'btn-red':'btn-gray'} text-xs">过期</button>
+          </div>
+
+          <!-- 列表 -->
+          <div class="rounded-xl overflow-x-auto" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>邀请码</th><th>状态</th><th>有效期</th><th>使用者</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody>
+                ${codes.length === 0 ? '<tr><td colspan="6" class="text-center text-txt3 py-8">暂无邀请码</td></tr>' :
+                  codes.map(c => {
+                    const statusMap = {
+                      active: ['可用', 'tag-green'],
+                      used: ['已用', 'tag-gray'],
+                      expired: ['过期', 'tag-red']
+                    };
+                    const [label, cls] = statusMap[c.status] || [c.status, 'tag-gray'];
+                    const expDate = c.expires_at ? new Date(c.expires_at).toLocaleString('zh-CN') : '--';
+                    const usedByName = c.used_by_name || (c.used_by ? c.used_by.substring(0,8) + '...' : '--');
+                    const createdDate = c.created_at ? new Date(c.created_at).toLocaleString('zh-CN') : '--';
+                    return `
+                      <tr>
+                        <td><code style="background:#0f1219;padding:2px 8px;border-radius:4px;font-size:13px;letter-spacing:1px">${c.code}</code></td>
+                        <td><span class="tag ${cls}">${label}</span></td>
+                        <td class="text-xs">${expDate}</td>
+                        <td class="text-xs">${usedByName}</td>
+                        <td class="text-xs text-txt2">${createdDate}</td>
+                        <td>
+                          <button onclick="copyCode('${c.code}')" class="btn btn-gray text-xs mr-1" title="复制">📋</button>
+                          ${c.status === 'active' ? `<button onclick="revokeInvite('${c.id}')" class="btn btn-red text-xs" title="作废">作废</button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 分页 -->
+          ${data.total > 20 ? `
+            <div class="flex justify-center gap-2 mt-4">
+              <button onclick="invitePage=1;renderInvites()" class="btn btn-gray text-xs" ${invitePage<=1?'disabled':''}>首页</button>
+              <button onclick="invitePage--;renderInvites()" class="btn btn-gray text-xs" ${invitePage<=1?'disabled':''}>上一页</button>
+              <span class="text-xs text-txt2 py-1">第 ${invitePage} 页</span>
+              <button onclick="invitePage++;renderInvites()" class="btn btn-gray text-xs" ${invitePage*20>=data.total?'disabled':''}>下一页</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  async function generateInvites() {
+    const count = parseInt(document.getElementById('inviteCount').value);
+    const expiresIn = parseInt(document.getElementById('inviteExpires').value);
+    try {
+      const data = await api('/admin/invite-codes/generate', { method: 'POST', body: JSON.stringify({ count, expires_in: expiresIn }) });
+      const codes = data.codes || [];
+      const resultEl = document.getElementById('inviteGenResult');
+      resultEl.style.display = 'block';
+      resultEl.innerHTML = `
+        <div class="text-up mb-2">✅ 已生成 ${codes.length} 个邀请码（有效期 ${expiresIn} 天）</div>
+        <div class="flex flex-wrap gap-2">
+          ${codes.map(c => `<code style="background:#0f1219;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;letter-spacing:1px" onclick="copyCode('${c.code}')" title="点击复制">${c.code}</code>`).join('')}
+        </div>
+        <div class="text-xs text-txt2 mt-2">点击邀请码可复制</div>
+      `;
+      renderInvites();
+    } catch (e) {
+      showToast('生成失败: ' + e.message, 'error');
+    }
+  }
+
+  function filterInvites(status) {
+    inviteStatusFilter = status;
+    invitePage = 1;
+    renderInvites();
+  }
+
+  function copyCode(code) {
+    navigator.clipboard.writeText(code).then(() => {
+      showToast('已复制: ' + code, 'success');
+    }).catch(() => {
+      // fallback
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('已复制: ' + code, 'success');
+    });
+  }
+
+  async function revokeInvite(id) {
+    if (!confirm('确定要作废此邀请码吗？')) return;
+    try {
+      await api('/admin/invite-codes/' + id, { method: 'DELETE' });
+      showToast('邀请码已作废', 'success');
+      renderInvites();
+    } catch (e) {
+      showToast('操作失败: ' + e.message, 'error');
+    }
+  }
+
+  // ========== 操作日志 ==========
+  async function renderLogs() {
+    const el = document.getElementById('page-content');
+    el.innerHTML = '<div class="text-txt2">加载中...</div>';
+    try {
+      const data = await api('/admin/logs');
+      const logs = data.logs || [];
+
+      el.innerHTML = `
+        <div class="fade-in">
+          <h2 class="text-lg font-bold mb-6">📋 操作日志</h2>
+          <div class="rounded-xl overflow-x-auto" style="background: #171b27; border: 1px solid #252a36">
+            <table>
+              <thead><tr><th>时间</th><th>操作者</th><th>操作类型</th><th>目标</th><th>详情</th></tr></thead>
+              <tbody>
+                ${logs.length === 0 ? '<tr><td colspan="5" class="text-center text-txt3 py-8">暂无操作日志</td></tr>' :
+                  logs.map(l => {
+                    const typeMap = { merchant_review: ['商家审核','tag-yellow'], user_ban: ['用户封禁','tag-red'], config_update: ['参数修改','tag-blue'], user_certify: ['用户认证','tag-green'] };
+                    const [label, cls] = typeMap[l.action] || [l.action, 'tag-gray'];
+                    return `
+                      <tr>
+                        <td class="text-txt2 text-xs">${formatTime(l.created_at)}</td>
+                        <td>${l.operator_id || 'system'}</td>
+                        <td><span class="tag ${cls}">${label}</span></td>
+                        <td class="font-mono text-xs">${l.target_id || '-'}</td>
+                        <td class="text-txt2 text-xs max-w-xs truncate">${l.detail || '-'}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      el.innerHTML = `<div class="text-down">加载失败: ${e.message}</div>`;
+    }
+  }
+
+  // ========== 启动 ==========
+  if (token) {
+    api('/auth/me').then(data => {
+      if (data.role === 'admin') renderMain();
+      else { showToast('请使用管理员账号登录', 'error'); doLogout(); }
+    }).catch(() => renderLogin());
+  } else {
+    renderLogin();
+  }
+
+  // ========== 价格测试面板 ==========
+  function initTestPanel(merchants) {
+    var sel = document.getElementById('testMerchant');
+    if (!sel) return;
+    // 清空已有选项（保留第一个占位）
+    while (sel.options.length > 1) sel.remove(1);
+    if (merchants && merchants.length) {
+      merchants.forEach(function(m) {
+        var opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name + ' (' + (m.reputation || 0).toFixed(1) + ')';
+        sel.appendChild(opt);
+      });
+    }
+  }
+
+  function quickTest(type) {
+    var typeMap = {
+      'buy_small': { type: 'buy', pressure: 2 },
+      'buy_big': { type: 'buy', pressure: 20 },
+      'sell_small': { type: 'sell', pressure: -2 },
+      'sell_big': { type: 'sell', pressure: -20 },
+      'review_good': { type: 'review_good', pressure: 5 },
+      'review_bad': { type: 'review_bad', pressure: -5 }
+    };
+    var cfg = typeMap[type];
+    if (cfg) {
+      document.getElementById('testType').value = cfg.type;
+      document.getElementById('testPressure').value = cfg.pressure;
+      sendTestPressure();
+    }
+  }
+
+  async function sendTestPressure() {
+    var merchantId = document.getElementById('testMerchant').value;
+    if (!merchantId) return alert('请选择商家');
+
+    var type = document.getElementById('testType').value;
+    var pressure = parseFloat(document.getElementById('testPressure').value) || 0;
+
+    var statusEl = document.getElementById('testStatus');
+    statusEl.textContent = '推送中...';
+    statusEl.style.color = '#F0B90B';
+
+    try {
+      console.log('Token:', token);
+      var res = await api('/admin/test/pressure', {
+        method: 'POST',
+        body: JSON.stringify({ merchant_id: merchantId, pressure: pressure, type: type })
+      });
+
+      // api() 成功时返回 data.data = { merchant_id, pressure }，失败时直接 throw
+      statusEl.textContent = '✅ 已推送: ' + (res.pressure != null ? res.pressure : pressure);
+      statusEl.style.color = '#02C076';
+
+      // 追加日志
+      var logEl = document.getElementById('testLog');
+      var time = new Date().toLocaleTimeString();
+      logEl.innerHTML = '<div style="color:#02C076">[' + time + '] 商家=' + (res.merchant_id || merchantId) + ' 压力=' + (res.pressure != null ? res.pressure : pressure) + ' → 成功</div>' + logEl.innerHTML;
+      if (logEl.children.length > 20) logEl.removeChild(logEl.lastChild);
+    } catch (e) {
+      statusEl.textContent = '❌ ' + (e.message || '失败');
+      statusEl.style.color = '#F6465D';
+      // 追加失败日志
+      var logEl = document.getElementById('testLog');
+      var time = new Date().toLocaleTimeString();
+      logEl.innerHTML = '<div style="color:#F6465D">[' + time + '] 压力=' + pressure + ' → ' + (e.message || '失败') + '</div>' + logEl.innerHTML;
+      if (logEl.children.length > 20) logEl.removeChild(logEl.lastChild);
+    }
+  }
+  </script>
+</body>
+</html>
+

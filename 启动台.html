@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>口碑竞猜 - 启动台</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:#0a0e17;color:#e8e8e8;font-family:'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;padding:40px 20px}
+h1{font-size:28px;margin-bottom:8px;background:linear-gradient(135deg,#f6d365,#fda085);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{color:#6b7280;font-size:14px;margin-bottom:36px}
+.status-bar{display:flex;align-items:center;gap:10px;margin-bottom:32px;padding:12px 24px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08)}
+.dot{width:10px;height:10px;border-radius:50%;background:#ef4444;transition:background 0.3s}
+.dot.online{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.5)}
+.status-text{font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;width:100%;max-width:820px}
+.card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:28px 24px;text-align:center;transition:all 0.25s;cursor:pointer;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-4px);background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.15)}
+.card .icon{font-size:40px;margin-bottom:12px}
+.card .name{font-size:18px;font-weight:600;margin-bottom:6px}
+.card .url{font-size:12px;color:#6b7280;margin-bottom:16px;word-break:break-all}
+.card .btn{display:inline-block;padding:8px 24px;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none;transition:all 0.2s}
+.card.player .btn{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}
+.card.merchant .btn{background:linear-gradient(135deg,#f093fb,#f5576c);color:#fff}
+.card.admin .btn{background:linear-gradient(135deg,#4facfe,#00f2fe);color:#fff}
+.card.display .btn{background:linear-gradient(135deg,#43e97b,#38f9d7);color:#fff}
+.card .btn:hover{opacity:0.85;transform:scale(1.03)}
+.info{margin-top:32px;font-size:12px;color:#4b5563;text-align:center;line-height:1.8}
+.info kbd{background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;font-size:11px}
+.quick-launch{margin-bottom:28px;padding:20px 28px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:center;max-width:820px;width:100%}
+.quick-launch p{font-size:13px;color:#9ca3af;margin-bottom:12px}
+.quick-launch .launch-btn{display:inline-block;padding:12px 40px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;border:none;color:#fff;background:linear-gradient(135deg,#f6d365,#fda085);transition:all 0.2s;text-decoration:none}
+.quick-launch .launch-btn:hover{transform:scale(1.04);opacity:0.9}
+.quick-launch .launch-btn:active{transform:scale(0.98)}
+.sep{width:60px;height:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);margin:24px auto}
+</style>
+</head>
+<body>
+
+<h1>🎮 口碑竞猜游戏</h1>
+<p class="subtitle">本地开发控制台</p>
+
+<div class="status-bar">
+  <div class="dot" id="statusDot"></div>
+  <span class="status-text" id="statusText">检测中...</span>
+</div>
+
+<div class="quick-launch">
+  <p>👇 先启动本地服务器，再打开下面的端口</p>
+  <a class="launch-btn" href="启动游戏.bat">⚡ 启动本地服务器</a>
+  <p style="margin-top:10px;font-size:11px;color:#6b7280">点击后运行 启动游戏.bat 即可启动服务器</p>
+</div>
+
+<div class="sep"></div>
+
+<div class="cards">
+  <div class="card player" onclick="openPage('/player/')">
+    <div class="icon">🎯</div>
+    <div class="name">玩家端</div>
+    <div class="url">localhost:8080/player/</div>
+    <a class="btn" href="http://localhost:8080/player/" target="_blank">打开玩家端</a>
+  </div>
+  <div class="card merchant" onclick="openPage('/merchant/')">
+    <div class="icon">🏪</div>
+    <div class="name">商家端</div>
+    <div class="url">localhost:8080/merchant/</div>
+    <a class="btn" href="http://localhost:8080/merchant/" target="_blank">打开商家端</a>
+  </div>
+  <div class="card admin" onclick="openPage('/admin/')">
+    <div class="icon">⚙️</div>
+    <div class="name">管理端</div>
+    <div class="url">localhost:8080/admin/</div>
+    <a class="btn" href="http://localhost:8080/admin/" target="_blank">打开管理端</a>
+  </div>
+  <div class="card display" onclick="openPage('/display/')">
+    <div class="icon">🖥️</div>
+    <div class="name">大屏端</div>
+    <div class="url">localhost:8080/display/</div>
+    <a class="btn" href="http://localhost:8080/display/" target="_blank">打开大屏端</a>
+  </div>
+</div>
+
+<div class="info">
+  <p>测试账号：管理员 13800000001 / admin123 &nbsp;|&nbsp; 商家 13800000002 / merchant123 &nbsp;|&nbsp; 玩家 13900000001 / player123</p>
+  <p>线上地址：81.70.62.193:8080 &nbsp;|&nbsp; 页面缓存？按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> 硬刷新</p>
+</div>
+
+<script>
+// 检测服务器状态
+function checkStatus() {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  fetch('http://localhost:8080/player/', { mode: 'no-cors', cache: 'no-store' })
+    .then(() => {
+      dot.className = 'dot online';
+      text.textContent = '服务器已启动 · localhost:8080';
+      text.style.color = '#22c55e';
+    })
+    .catch(() => {
+      dot.className = 'dot';
+      text.textContent = '服务器未启动 — 请先点击上方按钮启动';
+      text.style.color = '#ef4444';
+    });
+}
+checkStatus();
+setInterval(checkStatus, 5000);
+
+function openPage(path) {
+  window.open('http://localhost:8080' + path, '_blank');
+}
+</script>
+</body>
+</html>

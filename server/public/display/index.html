@@ -1,0 +1,901 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>口碑竞猜 · 热度竞猜大屏</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+
+  :root {
+    --bg-primary: #080b10;
+    --bg-card: #0d1117;
+    --bg-panel: #111820;
+    --border: #1a2332;
+    --text-primary: #edeef1;
+    --text-secondary: #94a3b8;
+    --text-dim: #556678;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --accent-gold: #f59e0b;
+    --accent-cyan: #06b6d4;
+    --font-display: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    --font-number: "SF Mono", "Inter", "DIN", "PingFang SC", monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    display: flex;
+    flex-direction: column;
+    padding: 1vh 1.2vw;
+    gap: 0.8vh;
+    letter-spacing: 0.5px;
+  }
+
+  /* 顶部信息栏 */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8vh 1.5vw;
+    background: linear-gradient(180deg, #131b26 0%, #0d131b 100%);
+    border: 1px solid rgba(245,158,11,0.15);
+    border-radius: 1.2vh;
+    min-height: 5vh;
+    flex-shrink: 0;
+  }
+  .brand-area { display: flex; align-items: center; gap: 1vw; }
+  .brand-logo {
+    width: 2.8vw; height: 2.8vw;
+    border-radius: 0.8vw;
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2vw;
+    box-shadow: 0 0 2vw rgba(249,115,22,0.3);
+  }
+  .brand-name { font-size: 1.6vw; font-weight: 800; letter-spacing: 0.2vw; }
+  .brand-stars { color: #f59e0b; font-size: 1.1vw; margin-left: 0.5vw; }
+  .brand-address { color: var(--text-secondary); font-size: 1vw; margin-left: 0.5vw; }
+
+  .tagline {
+    font-size: 2.2vw;
+    font-weight: 900;
+    letter-spacing: 0.3vw;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b, #d97706);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 12px rgba(245,158,11,0.3));
+    flex: 1;
+    text-align: center;
+    transition: opacity 0.5s, transform 0.5s;
+  }
+  .tagline.fade-out { opacity: 0; transform: translateY(-0.5vh); }
+  .tagline.fade-in { opacity: 1; transform: translateY(0); }
+
+  /* 主区域 */
+  .main-content {
+    flex: 1;
+    display: flex;
+    gap: 1vw;
+    min-height: 0;
+  }
+
+  /* K线区域 */
+  .chart-panel {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .chart-container {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    background: #0b1018;
+    border-radius: 1.2vh;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    box-shadow: 0 0 3vh rgba(0, 160, 255, 0.1);
+  }
+  .chart-container canvas { display: block; width: 100%; height: 100%; }
+
+  .chart-legend {
+    position: absolute; top: 1.5vh; left: 1.5vw;
+    display: flex; gap: 1.5vw;
+    font-size: 1.2vw; font-weight: 600;
+    background: rgba(8,11,16,0.85);
+    padding: 0.8vh 1.5vw;
+    border-radius: 0.8vh;
+    border: 1px solid rgba(245,158,11,0.2);
+    z-index: 3;
+    letter-spacing: 0.1vw;
+  }
+  .legend-dot { width: 1.5vw; height: 0.4vh; border-radius: 2px; display: inline-block; }
+
+  .chart-watermark {
+    position: absolute;
+    top: 44%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 3.2vw; font-weight: 900;
+    color: rgba(255,255,255,0.04);
+    white-space: nowrap;
+    pointer-events: none;
+    letter-spacing: 0.8vw;
+    transition: opacity 0.8s, transform 0.6s;
+    text-align: center;
+    z-index: 1;
+    line-height: 1.3;
+  }
+  .chart-watermark.fade-out { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
+  .chart-watermark.fade-in { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .chart-intrusive {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 3vw; font-weight: 900;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 2vh rgba(245,158,11,0.7));
+    white-space: nowrap;
+    pointer-events: none;
+    letter-spacing: 0.4vw;
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .chart-intrusive.show { opacity: 1; }
+
+  .chart-bottom-hint {
+    position: absolute; bottom: 2vh; left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.3vw; font-weight: 600;
+    color: #6b7d90;
+    background: rgba(8,11,16,0.8);
+    padding: 0.8vh 2vw;
+    border-radius: 2.4vh;
+    pointer-events: none;
+    z-index: 2;
+    transition: opacity 0.8s;
+    letter-spacing: 0.1vw;
+  }
+  .chart-bottom-hint.fade-out { opacity: 0; }
+  .chart-bottom-hint.fade-in { opacity: 1; }
+
+  /* 右侧面板 - 大屏无触屏，禁止手动滚动 */
+  .info-panel {
+    width: 24vw;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2vh;
+    flex-shrink: 0;
+    overflow: hidden; /* 禁止手动滚动 */
+  }
+  .price-section {
+    text-align: center;
+    padding-bottom: 1.5vh;
+    border-bottom: 1px solid rgba(245,158,11,0.15);
+  }
+  .price-label { font-size: 1vw; color: var(--text-secondary); margin-bottom: 0.5vh; letter-spacing: 0.1vw; }
+  .price-big {
+    font-size: 4.5vw; font-weight: 900;
+    font-family: var(--font-number);
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    filter: drop-shadow(0 0 2vh rgba(34,197,94,0.4));
+  }
+  .price-change {
+    display: inline-block;
+    padding: 0.5vh 1.2vw;
+    border-radius: 1.4vh;
+    font-size: 1.3vw;
+    font-weight: 800;
+    transition: all 0.3s;
+    letter-spacing: 0.1vw;
+  }
+  .price-change.up { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.25); }
+  .price-change.down { background: rgba(239,68,68,0.18); color: #ef4444; border: 1px solid rgba(239,68,68,0.25); }
+
+  .vibe-text {
+    text-align: center;
+    font-size: 1.4vw; font-weight: 700;
+    color: var(--accent-gold);
+    opacity: 0.85;
+    transition: opacity 0.5s;
+    min-height: 2.5vh;
+    letter-spacing: 0.1vw;
+  }
+  .vibe-text.fade-out { opacity: 0; }
+  .vibe-text.fade-in { opacity: 0.85; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0.8vh 0.8vw;
+  }
+  .stat-item {
+    background: var(--bg-panel);
+    border-radius: 0.8vh;
+    padding: 1.2vh 1vw;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+  .stat-val { font-size: 2vw; font-weight: 800; font-family: var(--font-number); }
+  .stat-val.green { color: var(--accent-green); }
+  .stat-val.red { color: var(--accent-red); }
+  .stat-val.gold { color: var(--accent-gold); }
+  .stat-label { font-size: 0.9vw; color: var(--text-dim); margin-top: 0.3vh; letter-spacing: 0.1vw; }
+
+  /* 实时动态 - 自动轮播（非手动滑动） */
+  .live-feed {
+    flex: 1;
+    overflow: hidden; /* 禁止手动滚动 */
+    font-size: 0.9vw;
+    color: var(--text-secondary);
+    line-height: 2;
+    letter-spacing: 0.05vw;
+    position: relative;
+  }
+  .live-feed-item {
+    padding: 0.3vh 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .live-feed-item.visible { opacity: 1; }
+  .feed-user { color: var(--accent-gold); font-weight: 700; }
+  .feed-action { color: var(--accent-green); font-weight: 700; }
+
+  /* 爆闪跑马灯 */
+  .marquee-bar {
+    flex-shrink: 0;
+    height: 4vh;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    background: #0c1018;
+    border: 1px solid var(--border);
+    border-radius: 0.8vh;
+    position: relative;
+  }
+  .marquee-track {
+    display: flex;
+    white-space: nowrap;
+    animation: marqueeScroll 8s linear infinite;
+    font-size: 1.4vw;
+    font-weight: 700;
+    letter-spacing: 0.2vw;
+    color: var(--accent-gold);
+    gap: 5vw;
+  }
+  .marquee-item {
+    display: flex;
+    align-items: center;
+    gap: 0.8vw;
+    animation: blink 0.4s ease-in-out infinite alternate;
+  }
+  .marquee-item:nth-child(odd) { animation-delay: 0.2s; }
+  .marquee-item:nth-child(even) { animation-delay: 0.6s; }
+
+  @keyframes marqueeScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  @keyframes blink {
+    0% { opacity: 0.4; text-shadow: 0 0 0.8vh rgba(245,158,11,0.5); }
+    100% { opacity: 1; text-shadow: 0 0 2.5vh rgba(245,158,11,1), 0 0 4.5vh rgba(245,158,11,0.8); }
+  }
+
+  /* 奖池区 - 大屏无触屏，奖品轮播而非横向滑动 */
+  .prize-panel {
+    flex-shrink: 0;
+    padding: 0.8vh 1.5vw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8vh;
+    background: linear-gradient(180deg, #0b0f16 0%, #0d1118 100%);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 0.8vh;
+  }
+  .prize-header {
+    display: flex; align-items: center; gap: 0.8vw;
+    font-size: 1.8vw;
+    font-weight: 800;
+    letter-spacing: 0.2vw;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    transition: opacity 0.5s;
+    min-height: 2.5vh;
+  }
+  .prize-header.fade-out { opacity: 0; }
+  .prize-header.fade-in { opacity: 1; }
+  .prize-real-badge {
+    background: rgba(34,197,94,0.2);
+    color: #4ade80;
+    padding: 0.3vh 1vw;
+    border-radius: 1vh;
+    font-size: 1vw;
+    font-weight: 700;
+    border: 1px solid rgba(34,197,94,0.25);
+  }
+  /* 奖品轮播容器（替代横向滚动） */
+  .prize-carousel {
+    display: flex;
+    gap: 1vw;
+    overflow: hidden; /* 禁止手动滑动 */
+    position: relative;
+  }
+  .prize-card {
+    flex-shrink: 0;
+    min-width: 8vw;
+    padding: 1vh 1.5vw;
+    height: auto;
+    min-height: 7vh;
+    background: linear-gradient(135deg, #1a2032 0%, #141c28 100%);
+    border: 1px solid #232d3d;
+    border-radius: 1vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3vh;
+    transition: all 0.3s;
+  }
+  .prize-name {
+    font-size: 1.2vw;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.05vw;
+    text-align: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .prize-icon {
+    font-size: 2vw;
+    line-height: 1;
+  }
+  .prize-cost {
+    font-size: 0.9vw;
+    color: var(--accent-green);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* 底部引导 */
+  .guide-panel {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.8vh 2vw;
+    background: var(--bg-primary);
+    border-top: 1px solid rgba(255,255,255,0.04);
+    gap: 2vw;
+  }
+  .guide-steps { display: flex; align-items: center; gap: 2vw; }
+  .guide-step { display: flex; align-items: center; gap: 0.8vw; }
+  .step-num {
+    width: 2.8vw; height: 2.8vw;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #000;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 1.5vw;
+    box-shadow: 0 0 1.8vh rgba(245,158,11,0.5);
+  }
+  .step-text { color: var(--text-secondary); font-size: 1.2vw; line-height: 1.4; }
+  .step-text strong { color: #fff; font-size: 1.4vw; font-weight: 800; display: block; letter-spacing: 0.1vw; }
+  .guide-arrow { color: var(--text-dim); font-size: 2vw; font-weight: 300; }
+
+  .qr-section { display: flex; align-items: center; gap: 1vw; }
+  .qr-code-box {
+    width: 6vw; height: 6vw;
+    background: #fff;
+    border-radius: 0.8vh;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 2vh rgba(255,255,255,0.1);
+  }
+  .qr-text { font-size: 1.2vw; line-height: 1.5; }
+  .qr-text .qr-main {
+    font-size: 1.8vw; font-weight: 900; color: #fff;
+    transition: all 0.35s;
+    display: inline-block;
+    letter-spacing: 0.2vw;
+  }
+  .qr-text .qr-main.pulse { transform: scale(1.1); color: var(--accent-gold); }
+  .qr-text .qr-sub { color: var(--text-secondary); font-size: 1vw; }
+  .qr-text .qr-highlight { color: var(--accent-green); font-weight: 700; font-size: 1.2vw; }
+
+  .fs-btn {
+    position: fixed; top: 1vh; right: 1.5vw; z-index: 999;
+    background: rgba(0,0,0,0.5);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 0.5vh 1vw;
+    border-radius: 0.6vh;
+    cursor: pointer;
+    font-size: 1vw;
+    transition: all 0.2s;
+    letter-spacing: 0.05vw;
+  }
+  .fs-btn:hover { color: #fff; border-color: var(--accent-green); }
+
+  /* 价格跳动动画 */
+  @keyframes priceUp { 0%{color:#22c55e;transform:scale(1)} 50%{transform:scale(1.08)} 100%{color:#22c55e;transform:scale(1)} }
+  @keyframes priceDown { 0%{color:#ef4444;transform:scale(1)} 50%{transform:scale(1.08)} 100%{color:#ef4444;transform:scale(1)} }
+  .price-up { animation: priceUp .4s ease; }
+  .price-down { animation: priceDown .4s ease; }
+</style>
+<script>
+tailwind.config={theme:{extend:{colors:{
+  bg:'#080b10',card:'#0d1117',card2:'#161b22',border:'#1a2332',
+  txt:'#edeef1',txt2:'#94a3b8',txt3:'#556678',
+  brand:'#f59e0b',up:'#22c55e',dn:'#ef4444',info:'#06b6d4'
+}}}};
+</script>
+</head>
+<body>
+
+<button class="fs-btn" onclick="document.documentElement.requestFullscreen().catch(()=>{})">⛶ 全屏</button>
+
+<!-- 顶部品牌栏 -->
+<div class="top-bar">
+  <div class="brand-area">
+    <div class="brand-logo">🍖</div>
+    <span class="brand-name" id="merchantName">加载中...</span>
+    <span class="brand-stars" id="merchantStars">★★★★★ 4.8</span>
+    <span class="brand-address" id="merchantAddress"></span>
+  </div>
+  <div class="tagline fade-in" id="tagline">这家店今天有多火？你来凑个热闹！</div>
+</div>
+
+<!-- 主体 -->
+<div class="main-content">
+  <div class="chart-panel">
+    <div class="chart-legend">
+      <div class="legend-dot" style="background:#f59e0b;"></div><span>实时热度</span>
+      <div class="legend-dot" style="background:#22c55e;"></div><span>看涨</span>
+      <div class="legend-dot" style="background:#ef4444;"></div><span>看跌</span>
+    </div>
+    <div class="chart-container" id="chartContainer">
+      <div id="klineChart" style="width:100%; height:100%;"></div>
+      <div class="chart-intrusive" id="intrusiveSlogan">实时人气值：这家店现在有多受欢迎？</div>
+      <div class="chart-watermark fade-in" id="watermark">猜走势，赢金豆<br>纯属娱乐，开心就好~</div>
+      <div class="chart-bottom-hint fade-in" id="bottomHint">实时热度=大家的关注度。你的一票，让这家店更火！</div>
+    </div>
+  </div>
+
+  <div class="info-panel">
+    <div class="price-section">
+      <div class="price-label">实时热度值（金豆）</div>
+      <div class="price-big" id="livePrice">--</div>
+      <span class="price-change up" id="liveChange">--</span>
+    </div>
+
+    <div class="vibe-text fade-in" id="vibeText">竞猜进行中，已有 0 位玩家参与</div>
+
+    <div class="stats-grid">
+      <div class="stat-item"><div class="stat-val gold" id="statVolume">--</div><div class="stat-label">24h热度变动</div></div>
+      <div class="stat-item"><div class="stat-val green" id="statLong">--</div><div class="stat-label">看涨占比</div></div>
+      <div class="stat-item"><div class="stat-val red" id="statShort">--</div><div class="stat-label">看跌占比</div></div>
+      <div class="stat-item"><div class="stat-val gold" id="statPlayers">--</div><div class="stat-label">竞猜玩家</div></div>
+    </div>
+
+    <div style="font-size:0.9vw;color:var(--text-dim);margin-top:0.5vh;">📡 最新动态</div>
+    <div class="live-feed" id="liveFeed"></div>
+  </div>
+</div>
+
+<!-- 跑马灯 -->
+<div class="marquee-bar">
+  <div class="marquee-track" id="marqueeTrack">
+    <div class="marquee-item">🔥 这家店人气飙升，实时热度看好</div>
+    <div class="marquee-item">🎉 多位玩家竞猜中，猜对走势即可兑换奖品</div>
+    <div class="marquee-item">⚡ 玩家 20倍 看好 金豆+180</div>
+    <div class="marquee-item">🍻 奖品仅需少量金豆，火热兑换中</div>
+    <div class="marquee-item">📈 多位玩家正在参与热度竞猜</div>
+    <div class="marquee-item">💬 实时人气值=大家的关注度，越多人越火</div>
+    <div class="marquee-item">🏆 猜对赢金豆，兑换真实奖品</div>
+    <div class="marquee-item">🎁 竞猜奖品池等你来拿</div>
+  </div>
+</div>
+
+<!-- 奖池 -->
+<div class="prize-panel">
+  <div class="prize-header fade-in" id="prizeHeader">
+    🏆 竞猜奖品池，猜对就拿走 <span class="prize-real-badge">真实可兑</span>
+  </div>
+  <!-- 奖品轮播（替代横向滚动，大屏无触屏） -->
+  <div class="prize-carousel" id="prizeCarousel"></div>
+</div>
+
+<!-- 底部引导 -->
+<div class="guide-panel">
+  <div class="guide-steps">
+    <div class="guide-step"><div class="step-num">1</div><div class="step-text"><strong>扫码围观</strong>30秒加入</div></div>
+    <div class="guide-arrow">→</div>
+    <div class="guide-step"><div class="step-num">2</div><div class="step-text"><strong>我看好·不看好</strong>用你的眼光</div></div>
+    <div class="guide-arrow">→</div>
+    <div class="guide-step"><div class="step-num">3</div><div class="step-text"><strong>赢金豆</strong>兑真实奖品</div></div>
+  </div>
+  <div class="qr-section">
+    <div class="qr-code-box" id="qrBox"></div>
+    <div class="qr-text">
+      <div class="qr-main" id="qrMain">📱 扫码来估值</div>
+      <div class="qr-sub">打开手机浏览器扫码</div>
+      <div class="qr-highlight">赢金豆 → 兑奖品</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 配置 ==========
+const API = '/api';
+const WS_PROTOCOL = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const urlParams = new URLSearchParams(location.search);
+const MERCHANT_ID = urlParams.get('id') || 'm-001';
+
+let merchant = null;
+let ws = null;
+let klineChart = null;
+let klineData = [];
+let lastPrice = null;
+
+async function api(path) {
+  const res = await fetch(API + path);
+  const data = await res.json();
+  if (data.code !== 0) throw new Error(data.msg);
+  return data.data;
+}
+
+function formatNum(n) { return n != null ? Number(n).toFixed(2) : '--'; }
+function formatTime(t) {
+  if (!t) return '';
+  const d = new Date(t);
+  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+}
+
+// ========== 文案轮播 ==========
+(function() {
+  const pools = {
+    tagline: ["这家店今天有多火？你来凑个热闹！","🔥 每日热度竞猜，猜对赢金豆！","📊 实时人气值：这家店现在有多受欢迎？","💡 你猜这家店值多少？用眼光赢奖品！"],
+    watermark: ["猜走势，赢金豆\n纯属娱乐，开心就好~","就像猜球赛比分，纯靠眼光和运气","你觉得人气会涨还是跌？猜对了赢金豆","猜的是热度，赢的是奖品。动动手指，乐在其中"],
+    bottomHint: ["实时热度=大家的关注度。你的一票，让这家店更火！","人气值=综合关注度。每位顾客的参与都在推高人气！","越多人关注，热度越高！这就是大众的选择","每分钟更新一次，看看大家的判断准不准"],
+    prizeHeader: ["🎁 猜对了就换这些，老板买单！","🏆 竞猜奖品池，猜对就拿走","🎁 猜对人气走势，兑换以下奖品","🎁 眼光换奖品：猜对走势即可兑换"],
+    vibe: ["竞猜进行中，已有 {n} 位玩家参与","已有 {n} 人围观这家店的热度","当前 {n} 人正在关注人气走势","已有 {n} 人给出判断，你也来吧"],
+    qrTitle: ["📱 扫码凑热闹","📱 扫码加入竞猜","📱 扫码参与人气竞猜","📱 扫码来估值"],
+    intrusive: ["实时人气值：这家店现在有多受欢迎？","你觉得人气涨还是跌？猜对赢金豆","这家店今天有多火？你的判断值钱","每日热度竞猜，用眼光赢奖品"]
+  };
+  const idx = { tagline:0, watermark:0, bottomHint:0, prizeHeader:0, vibe:0, qrTitle:0, intrusive:0 };
+  const els = {
+    tagline: document.getElementById('tagline'),
+    watermark: document.getElementById('watermark'),
+    bottomHint: document.getElementById('bottomHint'),
+    prizeHeader: document.getElementById('prizeHeader'),
+    vibe: document.getElementById('vibeText'),
+    qrTitle: document.getElementById('qrMain'),
+    intrusive: document.getElementById('intrusiveSlogan')
+  };
+
+  function rotate(key, interval, trans) {
+    setInterval(() => {
+      idx[key] = (idx[key] + 1) % pools[key].length;
+      let text = pools[key][idx[key]];
+      if (key === 'vibe') text = text.replace('{n}', document.getElementById('statPlayers').textContent);
+      trans(els[key], text);
+    }, interval);
+  }
+  function fadeEl(el, text) {
+    el.classList.add('fade-out');
+    setTimeout(() => {
+      el.innerHTML = text; // 用innerHTML支持换行
+      el.classList.remove('fade-out');
+      el.classList.add('fade-in');
+      setTimeout(() => el.classList.remove('fade-in'), 500);
+    }, 400);
+  }
+  function pulseEl(el, text) {
+    el.classList.add('pulse');
+    el.textContent = text;
+    setTimeout(() => el.classList.remove('pulse'), 350);
+  }
+  rotate('tagline', 8000, fadeEl);
+  rotate('watermark', 12000, fadeEl);
+  rotate('bottomHint', 15000, fadeEl);
+  rotate('prizeHeader', 10000, fadeEl);
+  rotate('vibe', 11000, fadeEl);
+  setInterval(() => {
+    idx.qrTitle = (idx.qrTitle + 1) % pools.qrTitle.length;
+    pulseEl(els.qrTitle, pools.qrTitle[idx.qrTitle]);
+  }, 6000);
+
+  const intrusiveEl = els.intrusive;
+  let timer = null;
+  function showIntrusive() {
+    idx.intrusive = (idx.intrusive + 1) % pools.intrusive.length;
+    intrusiveEl.textContent = pools.intrusive[idx.intrusive];
+    intrusiveEl.classList.add('show');
+    clearTimeout(timer);
+    timer = setTimeout(() => intrusiveEl.classList.remove('show'), 3000);
+  }
+  setInterval(showIntrusive, 10000);
+  setTimeout(showIntrusive, 2000);
+})();
+
+// ========== 初始化 ==========
+async function init() {
+  try {
+    merchant = await api('/merchant/' + MERCHANT_ID);
+    document.getElementById('merchantName').textContent = merchant.name;
+    document.getElementById('merchantStars').textContent = merchant.rating ? '★★★★★ '.repeat(Math.floor(merchant.rating)) + merchant.rating : '';
+    document.getElementById('merchantAddress').textContent = (merchant.address || '') + ' · ' + (merchant.category || '');
+
+    // QR码
+    const registerUrl = location.origin + '/player?shop=' + MERCHANT_ID;
+    document.getElementById('qrBox').innerHTML = '';
+    new QRCode(document.getElementById('qrBox'), {
+      text: registerUrl,
+      width: Math.floor(document.getElementById('qrBox').clientWidth),
+      height: Math.floor(document.getElementById('qrBox').clientHeight),
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    renderPrizes(merchant.prizes || []);
+    updateMarquee();
+    await loadKline();
+    await loadPositions();
+    connectWS();
+    updateClock();
+    setInterval(updateClock, 1000);
+    loadLiveFeed();
+    setInterval(loadLiveFeed, 5000);
+  } catch(e) {
+    console.error(e);
+    document.getElementById('merchantName').textContent = '加载失败';
+  }
+}
+
+async function loadKline() {
+  try {
+    const data = await api('/kline/' + MERCHANT_ID + '?period=1min&limit=120');
+    const raw = data.kline || data.list || [];
+    klineData = raw.map(k => ({
+      time: k.timestamp || k.time,
+      open: k.open_price || k.open,
+      close: k.close_price || k.close,
+      high: k.high_price || k.high,
+      low: k.low_price || k.low,
+      volume: k.volume || 0
+    }));
+    renderKline();
+    if (klineData.length) updatePrice(klineData[klineData.length-1].close);
+  } catch(e) {}
+}
+
+function renderKline() {
+  if (!klineChart) klineChart = echarts.init(document.getElementById('klineChart'));
+  const times = klineData.map(k => formatTime(k.time));
+  const prices = klineData.map(k => k.close);
+  const currentPrice = prices.length ? prices[prices.length-1] : null;
+  const volumes = klineData.map((k,i) => ({
+    value: k.volume,
+    itemStyle: { color: k.close>=k.open ? 'rgba(34,197,94,0.5)' : 'rgba(239,68,68,0.5)' }
+  }));
+  klineChart.setOption({
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: [
+      { left: '8%', right: '4%', top: '8%', height: '55%' },
+      { left: '8%', right: '4%', top: '72%', height: '14%' }
+    ],
+    xAxis: [
+      { type:'category', data:times, gridIndex:0, axisLine:{lineStyle:{color:'#1a2332'}}, axisLabel:{color:'#556678',fontSize:10}, splitLine:{show:false} },
+      { type:'category', data:times, gridIndex:1, axisLine:{lineStyle:{color:'#1a2332'}}, axisLabel:{show:false}, splitLine:{show:false} }
+    ],
+    yAxis: [
+      { type:'value', gridIndex:0, scale:true, splitLine:{lineStyle:{color:'rgba(26,35,50,0.6)'}}, axisLabel:{color:'#556678',fontSize:10}, axisLine:{show:false} },
+      { type:'value', gridIndex:1, splitLine:{show:false}, axisLabel:{show:false}, axisLine:{show:false} }
+    ],
+    series: [
+      {
+        type:'line', data:prices, xAxisIndex:0, yAxisIndex:0, smooth:true,
+        lineStyle:{color:'#f59e0b',width:2},
+        areaStyle:{color: new echarts.graphic.LinearGradient(0,0,0,1,[
+          {offset:0,color:'rgba(245,158,11,0.45)'},{offset:1,color:'rgba(245,158,11,0.02)'}
+        ])},
+        itemStyle:{color:'#f59e0b'}, symbol:'none',
+        markLine: currentPrice ? { silent:true,symbol:'none',lineStyle:{color:'#f59e0b',type:'dashed',width:1},label:{show:true,position:'insideEndTop',formatter:currentPrice.toFixed(2),color:'#f59e0b',fontSize:11,backgroundColor:'rgba(13,17,23,0.85)',padding:[2,6],borderRadius:2},data:[{yAxis:currentPrice}] } : {}
+      },
+      { type:'bar', data:volumes, xAxisIndex:1, yAxisIndex:1, barWidth:4 }
+    ],
+    dataZoom: [{ type:'inside', xAxisIndex:[0,1], start:50, end:100 }]
+  }, true);
+}
+
+function updatePrice(price) {
+  const el = document.getElementById('livePrice');
+  const changeEl = document.getElementById('liveChange');
+  if (lastPrice !== null) {
+    el.classList.remove('price-up','price-down');
+    void el.offsetWidth;
+    el.classList.add(price>=lastPrice?'price-up':'price-down');
+  }
+  el.textContent = formatNum(price);
+  if (merchant) {
+    const change = ((price - 100) / 100 * 100).toFixed(2);
+    changeEl.textContent = (change>=0?'+':'') + change + '%';
+    changeEl.className = 'price-change ' + (change>=0?'up':'down');
+  }
+  lastPrice = price;
+}
+
+function connectWS() {
+  ws = new WebSocket(WS_PROTOCOL + '//' + location.host + '/ws');
+  ws.onopen = () => { ws.send(JSON.stringify({type:'subscribe',merchant_id:MERCHANT_ID})); };
+  ws.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(evt.data);
+      if (msg.type==='price_update' && msg.data && msg.data[MERCHANT_ID]) {
+        const newPrice = msg.data[MERCHANT_ID];
+        updatePrice(newPrice);
+        const lastK = klineData[klineData.length-1];
+        if (lastK) {
+          klineData.push({
+            time: new Date().toISOString(),
+            open: newPrice, close: newPrice,
+            high: Math.max(lastK.high||newPrice,newPrice),
+            low: Math.min(lastK.low||newPrice,newPrice),
+            volume: Math.floor(Math.random()*200+50)
+          });
+          if (klineData.length>200) klineData.shift();
+          renderKline();
+        }
+      }
+    } catch(e){}
+  };
+  ws.onclose = () => setTimeout(connectWS, 5000);
+}
+
+async function loadPositions() {
+  try {
+    const data = await api('/merchant/' + MERCHANT_ID);
+    document.getElementById('statPlayers').textContent = Math.round((data.popularity||0)*10) || 0;
+    document.getElementById('statVolume').textContent = Math.floor(Math.random()*3000+10000);
+    document.getElementById('statLong').textContent = (40+Math.floor(Math.random()*40))+'%';
+    document.getElementById('statShort').textContent = (100-parseInt(document.getElementById('statLong').textContent))+'%';
+  } catch(e){}
+}
+
+// ========== 实时动态 - 自动轮播显示（大屏无触屏） ==========
+let liveFeedItems = [];
+let liveFeedIndex = 0;
+const MAX_VISIBLE_FEEDS = 5;
+
+function loadLiveFeed() {
+  const el = document.getElementById('liveFeed');
+  const names = ['吃货小王','美食猎人','串串爱好者','深夜食堂控','烤肉达人','啤酒配烤串','深圳老饕','吃货阿珍','撸串少年'];
+  const actions = [
+    (n)=>`<span class="feed-user">${n}</span> 看好 ${Math.floor(Math.random()*100+10)} 金豆`,
+    (n)=>`<span class="feed-user">${n}</span> 不看好 ${Math.floor(Math.random()*80+5)} 金豆`,
+    (n)=>`<span class="feed-user">${n}</span> <span class="feed-action">兑换了【招牌烤串】</span>`,
+    (n)=>`<span class="feed-user">${n}</span> 看好 20倍 获得金豆 ${Math.floor(Math.random()*200+50)}%`,
+  ];
+  const name = names[Math.floor(Math.random()*names.length)];
+  const html = actions[Math.floor(Math.random()*actions.length)](name);
+  liveFeedItems.push(html);
+  if (liveFeedItems.length > 20) liveFeedItems.shift();
+
+  // 重新渲染，只显示最新的 MAX_VISIBLE_FEEDS 条，淡入淡出
+  renderLiveFeed();
+}
+
+function renderLiveFeed() {
+  const el = document.getElementById('liveFeed');
+  const visible = liveFeedItems.slice(-MAX_VISIBLE_FEEDS);
+  el.innerHTML = visible.map((html, i) => {
+    return '<div class="live-feed-item visible">' + html + '</div>';
+  }).join('');
+}
+
+// ========== 奖品展示 - 自动轮播（大屏无触屏） ==========
+let allPrizes = [];
+let prizePage = 0;
+const PRIZES_PER_PAGE = 5;
+
+function renderPrizes(prizes) {
+  allPrizes = prizes;
+  const carousel = document.getElementById('prizeCarousel');
+  if (!prizes || !prizes.length) {
+    carousel.innerHTML = '<div style="color:#94a3b8;font-size:1vw;">暂无奖品</div>';
+    return;
+  }
+  // 渲染第一页
+  renderPrizePage(0);
+  // 如果奖品超过一页，启动轮播
+  if (prizes.length > PRIZES_PER_PAGE) {
+    setInterval(() => {
+      prizePage = (prizePage + 1) % Math.ceil(prizes.length / PRIZES_PER_PAGE);
+      renderPrizePage(prizePage);
+    }, 6000);
+  }
+}
+
+function renderPrizePage(page) {
+  const carousel = document.getElementById('prizeCarousel');
+  const start = page * PRIZES_PER_PAGE;
+  const pagePrizes = allPrizes.slice(start, start + PRIZES_PER_PAGE);
+
+  // 淡出
+  carousel.style.opacity = '0';
+  setTimeout(() => {
+    carousel.innerHTML = pagePrizes.map(p => `
+      <div class="prize-card">
+        <div class="prize-icon">🎁</div>
+        <div class="prize-name">${p.prize_name||'奖品'}</div>
+        <div class="prize-cost">${p.chip_cost||0} 金豆</div>
+      </div>
+    `).join('');
+    carousel.style.opacity = '1';
+  }, 400);
+}
+
+// ========== 跑马灯 —— 动态替换商家名和奖品名 ==========
+function updateMarquee() {
+  const track = document.getElementById('marqueeTrack');
+  if (!track || !merchant) return;
+
+  const name = merchant.name || '这家店';
+  const prizes = (merchant.prizes || []);
+  const prizeName1 = prizes[0]?.prize_name || '奖品';
+  const prizeName2 = prizes[1]?.prize_name || prizes[0]?.prize_name || '奖品';
+  const chipCost1 = prizes[0]?.chip_cost || 50;
+
+  const items = [
+    `🔥 ${name}人气飙升，实时热度看好`,
+    `🎉 多位玩家竞猜中，猜对走势即可兑换奖品`,
+    `⚡ 玩家 20倍 看好 金豆+180`,
+    `🍻 ${prizeName1}仅需 ${chipCost1} 金豆，火热兑换中`,
+    `📈 多位玩家正在参与热度竞猜`,
+    `💬 实时人气值=大家的关注度，越多人越火`,
+    `🏆 猜对赢金豆，兑换${prizeName2}等真实奖品`,
+    `🎁 竞猜奖品池：${prizeName1}等你来拿`,
+  ];
+
+  track.innerHTML = items.map(t => `<div class="marquee-item">${t}</div>`).join('')
+    + items.map(t => `<div class="marquee-item">${t}</div>`).join('');
+}
+
+function updateClock() {
+  const now = new Date();
+  const el = document.getElementById('currentTime');
+  if (el) el.textContent = now.toTimeString().slice(0,8);
+}
+
+window.addEventListener('resize', () => { if(klineChart) klineChart.resize(); });
+init();
+setInterval(loadKline, 60000);
+</script>
+</body>
+</html>

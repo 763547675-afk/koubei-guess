@@ -1,0 +1,745 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>口碑账本 - 玩家端</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+tailwind.config = {
+  theme: { extend: { colors: {
+    'bg':'#0e131e','bg2':'#171b27','card':'#1b202b','card2':'#252a36','card3':'#303541',
+    'bdr':'#424754','txt':'#dee2f2','txt2':'#8c909f','txt3':'#b9c8de',
+    'blue':'#adc6ff','blue2':'#4d8eff',
+    'up':'#02C076','dn':'#F6465D','gold':'#F59E0B','warn':'#F0B90B'
+  } } }
+}
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;margin:0;padding:0}
+body{background:#0e131e;color:#dee2f2;font-family:'PingFang SC','Microsoft YaHei','Plus Jakarta Sans',sans-serif;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#171b27}::-webkit-scrollbar-thumb{background:#424754;border-radius:2px}
+.hide-scroll::-webkit-scrollbar{display:none}.hide-scroll{-ms-overflow-style:none;scrollbar-width:none}
+
+/* 页面容器 */
+.page{display:none;max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:80px}
+.page.active{display:block}
+
+/* 底部导航 */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:640px;z-index:50;background:rgba(23,27,39,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid rgba(66,71,84,.3);box-shadow:0 -4px 20px rgba(0,0,0,.4);display:flex;justify-content:space-around;align-items:center;height:68px;padding-bottom:env(safe-area-inset-bottom)}
+.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 12px;cursor:pointer;transition:all .15s;border-radius:12px;min-width:56px}
+.nav-item.active{color:#adc6ff}
+.nav-item:not(.active){color:#8c909f}
+.nav-item svg{width:22px;height:22px;margin-bottom:3px}
+.nav-item span{font-size:10px;font-weight:700;letter-spacing:.5px}
+
+/* 顶部栏 */
+.top-bar{position:sticky;top:0;z-index:50;height:52px;background:rgba(27,32,43,.85);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(66,71,84,.1)}
+
+/* 搜索框 */
+.search-box{background:#171b27;border:1px solid rgba(66,71,84,.15);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.search-box input{background:none;border:none;outline:none;color:#dee2f2;font-size:14px;width:100%;font-family:inherit}
+.search-box input::placeholder{color:#8c909f}
+
+/* 轮播卡片 */
+.featured-card{min-width:280px;background:#171b27;border:1px solid rgba(66,71,84,.15);border-radius:14px;padding:18px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;flex-shrink:0}
+.featured-card:hover{background:#1b202b;border-color:rgba(66,71,84,.3)}
+.featured-card .glow{position:absolute;top:-20px;right:-20px;width:100px;height:100px;border-radius:50%;filter:blur(40px);opacity:.08}
+
+/* 迷你柱状图 */
+.mini-bars{display:flex;align-items:flex-end;gap:3px;height:36px}
+.mini-bar{width:4px;border-radius:2px 2px 0 0;transition:height .3s}
+
+/* 商家列表行 */
+.merchant-row{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.merchant-row:hover{background:#1b202b;border-color:rgba(66,71,84,.1)}
+
+/* Tab切换 */
+.tab-switch{display:flex;background:#0e131e;border-radius:10px;padding:3px;gap:2px}
+.tab-btn{flex:1;padding:8px 0;text-align:center;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;border:none;background:none;color:#8c909f;white-space:nowrap}
+.tab-btn.active{background:#1b202b;color:#dee2f2;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+/* 快捷按钮 */
+.quick-btn{border-radius:14px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;height:108px;cursor:pointer;transition:transform .15s;position:relative;overflow:hidden}
+.quick-btn:active{transform:scale(.96)}
+
+/* 认证标 */
+.verify-badge{display:inline-flex;align-items:center;gap:3px;background:#252a36;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;color:#adc6ff;border:1px solid rgba(77,142,255,.2)}
+
+/* 冷启动横幅 */
+.cold-banner{background:linear-gradient(90deg,#92400E,#B45309);color:#FEF3C7;padding:8px 16px;text-align:center;font-size:13px}
+
+/* 详情页样式 */
+.period-btn{padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;border:none;background:none;color:#8c909f}
+.period-btn.active{background:#4d8eff;color:#fff}
+.lev-btn{padding:6px 12px;font-size:12px;border-radius:6px;cursor:pointer;border:1px solid #424754;background:#1b202b;color:#8c909f;transition:all .2s;min-height:34px;font-weight:600}
+.lev-btn.active{border-color:#4d8eff;color:#4d8eff;background:rgba(77,142,255,.1)}
+.inp{background:#171b27;border:1px solid #424754;border-radius:8px;padding:10px 12px;color:#dee2f2;font-size:14px;width:100%;outline:none;transition:border-color .2s;font-family:inherit}
+.inp:focus{border-color:#4d8eff}
+.ob-row{display:flex;align-items:center;gap:4px;padding:3px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.ob-price{width:70px;text-align:right}
+.ob-qty{width:55px;text-align:right;color:#8c909f}
+.ob-bar-wrap{flex:1;height:16px;position:relative;border-radius:2px;overflow:hidden}
+.ob-bar{position:absolute;top:0;height:100%;border-radius:2px}
+.ob-bar.ask{right:0;background:rgba(246,70,93,.2)}
+.ob-bar.bid{left:0;background:rgba(2,192,118,.2)}
+.pct-btn{flex:1;padding:6px 0;background:#171b27;color:#8c909f;border:1px solid #424754;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;transition:all .15s}
+.pct-btn:hover{color:#4d8eff;border-color:#4d8eff}
+.trade-btn{flex:1;padding:14px 0;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:all .15s;letter-spacing:1px}
+.trade-btn:active{transform:scale(.97)}
+.trade-btn.long{background:#02C076;color:#fff}
+.trade-btn.short{background:#F6465D;color:#fff}
+.bottom-action{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:640px;z-index:40;background:rgba(23,27,39,.95);backdrop-filter:blur(20px);border-top:1px solid rgba(66,71,84,.15);padding:12px 16px;padding-bottom:max(12px, env(safe-area-inset-bottom))}
+
+/* 奖励页样式 */
+.chip-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(240,185,11,.1);color:#F0B90B;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.level-bar{height:6px;border-radius:3px;background:#0e131e;overflow:hidden}
+.level-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#F0B90B,#FFD700);transition:width .3s}
+.coupon-card{background:linear-gradient(135deg,#1c2130 0%,#252a3a 100%);border:1px solid rgba(240,185,11,.15);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+.coupon-card::after{content:'';position:absolute;top:-10px;right:-10px;width:50px;height:50px;background:rgba(240,185,11,.05);border-radius:50%}
+.prize-tier{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:10px;cursor:pointer;transition:all .15s;flex:1}
+.prize-tier:hover{transform:translateY(-2px)}
+.menu-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(66,71,84,.1);cursor:pointer;transition:background .15s}
+.menu-row:hover{background:rgba(77,142,255,.03)}
+.menu-row:last-child{border-bottom:none}
+
+/* Toast弹窗 */
+.toast-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none}
+.toast-box{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(23,27,39,.98);border:1px solid rgba(66,71,84,.3);border-radius:14px;padding:28px 36px;text-align:center;z-index:201;min-width:280px;backdrop-filter:blur(10px);display:none}
+
+/* 通用 */
+.c-up{color:#02C076}.c-dn{color:#F6465D}.c-gold{color:#F59E0B}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center}
+.modal-box{background:#1b202b;border:1px solid #424754;border-radius:14px;padding:24px;width:90%;max-width:420px}
+.confetti-dot{position:fixed;width:10px;height:10px;border-radius:50%;z-index:9998;pointer-events:none;animation:confetti-fall 3.5s ease-in-out forwards}
+@keyframes confetti-fall{0%{transform:translateY(-100vh) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
+
+/* 钩子页按钮active */
+#landingLongBtn:active,#landingShortBtn:active{transform:scale(.96)}
+
+/* Loading 蒙层 */
+.landing-loading{position:fixed;inset:0;background:rgba(11,13,20,.85);z-index:9999;display:flex;align-items:center;justify-content:center}
+.landing-spinner{width:36px;height:36px;border:3px solid rgba(66,71,84,.3);border-top-color:#F0B90B;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- 页面0：钩子页（Landing Page - 扫码未登录入口）                -->
+<!-- ============================================================ -->
+<div id="page-landing" class="page" style="background:#0b0d14;min-height:100vh;padding-bottom:0">
+
+  <!-- 顶部导航 -->
+  <div style="position:sticky;top:0;z-index:50;height:52px;background:rgba(11,13,20,.92);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(66,71,84,.1)">
+    <span style="font-size:17px;font-weight:800;color:#dee2f2">口碑账本</span>
+    <button id="landingLoginBtn" style="background:none;border:1px solid rgba(77,142,255,.4);color:#adc6ff;font-size:13px;font-weight:700;padding:5px 16px;border-radius:20px;cursor:pointer">登录</button>
+  </div>
+
+  <!-- 商家信息卡片 -->
+  <div style="padding:32px 20px 0;text-align:center">
+    <div style="width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#252a36,#1b202b);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 16px;border:2px solid rgba(66,71,84,.2)">🏪</div>
+    <div id="landingMerchantName" style="font-size:20px;font-weight:800;color:#dee2f2;margin-bottom:8px">--</div>
+    <div style="display:flex;align-items:baseline;justify-content:center;gap:6px;margin-bottom:4px">
+      <span id="landingScore" style="font-size:42px;font-weight:900;color:#F0B90B;font-variant-numeric:tabular-nums">--</span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px">
+      <span id="landingChange" style="font-size:14px;font-weight:700">--</span>
+      <span style="font-size:12px;color:#8c909f">热度值</span>
+    </div>
+    <div id="landingVerifyBadge" style="display:none">
+      <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(77,142,255,.1);color:#adc6ff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;border:1px solid rgba(77,142,255,.2)">✓ 认证商家</span>
+    </div>
+    <div id="landingHotBadge" style="display:none">
+      <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(240,185,11,.1);color:#F0B90B;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;border:1px solid rgba(240,185,11,.2)">🔥 人气商家</span>
+    </div>
+  </div>
+
+  <!-- K线走势图 -->
+  <div style="padding:20px 16px 0">
+    <div style="background:#171b27;border-radius:14px;padding:14px 12px 10px;border:1px solid rgba(66,71,84,.15)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 4px">
+        <span style="font-size:13px;font-weight:700;color:#dee2f2">热度走势</span>
+        <span style="font-size:11px;color:#8c909f">1日</span>
+      </div>
+      <div id="landingKlineChart" style="width:100%;height:200px"></div>
+    </div>
+  </div>
+
+  <!-- 奖品诱惑区 -->
+  <div style="padding:28px 20px 0;text-align:center">
+    <div style="font-size:32px;margin-bottom:8px">🎁</div>
+    <div style="font-size:16px;font-weight:800;color:#dee2f2;margin-bottom:6px">猜对免单·猜错也有券</div>
+    <div style="font-size:13px;color:#8c909f;margin-bottom:24px">不用充钱，30秒搞定</div>
+
+    <!-- 我看好/不看好按钮 -->
+    <div style="display:flex;gap:16px;padding:0 8px">
+      <button id="landingLongBtn" style="flex:1;padding:16px 0;border:none;border-radius:14px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#16c784,#0ea366);box-shadow:0 4px 20px rgba(22,199,132,.25);transition:transform .15s;letter-spacing:1px">📈 我看好</button>
+      <button id="landingShortBtn" style="flex:1;padding:16px 0;border:none;border-radius:14px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#ea3943,#c1272d);box-shadow:0 4px 20px rgba(234,57,67,.25);transition:transform .15s;letter-spacing:1px">📉 不看好</button>
+    </div>
+
+    <!-- 从众暗示 -->
+    <div style="margin-top:20px;font-size:13px;color:#8c909f">🎉 已有玩家猜中免单</div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面1：首页（市场）                                           -->
+<!-- ============================================================ -->
+<div id="page-home" class="page active">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-2 cursor-pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span class="text-txt2 text-sm font-medium">广东·深圳</span>
+    </div>
+    <h1 class="text-lg font-extrabold tracking-tight text-txt">口碑账本</h1>
+    <div class="flex items-center gap-2">
+      <span id="homeChipBadge" class="chip-badge" style="display:none">💰 <span id="homeChips">0</span></span>
+      <button class="text-txt2 text-xs px-2 py-1 rounded hover:text-blue2 transition-colors" onclick="if(confirm('确定要退出登录吗？'))doLogout()" title="退出登录">退出</button>
+    </div>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div id="coldStartBanner" class="cold-banner" style="display:none">⚠️ 冷启动模式：市场活跃用户不足，参与对热度影响受限。</div>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="搜索商家名称..." id="homeSearchInput" oninput="renderFeaturedAndList()">
+    </div>
+  </div>
+
+  <!-- 焦点商家轮播 -->
+  <div style="padding:16px 0 0">
+    <div style="padding:0 20px 12px;display:flex;justify-content:space-between;align-items:baseline">
+      <h2 class="text-lg font-bold text-txt">焦点商家</h2>
+      <span class="text-xs text-txt2 font-medium tracking-wider">TOP MOVERS</span>
+    </div>
+    <div id="featuredScroll" class="flex overflow-x-auto hide-scroll gap-4" style="padding:0 16px 4px">
+      <!-- JS动态渲染 -->
+    </div>
+  </div>
+
+  <!-- 快捷操作 -->
+  <div style="padding:16px 16px 0">
+    <div class="grid grid-cols-2 gap-4">
+      <a href="/merchant" class="quick-btn" style="background:linear-gradient(135deg,#F0B90B,#d97706);color:#000;text-decoration:none">
+        <div style="font-size:28px">🏪</div>
+        <div style="margin-top:auto"><span style="display:block;font-weight:700;font-size:14px">商家入驻</span><span style="font-size:10px;opacity:.8">独立商家端管理</span></div>
+      </a>
+      <button class="quick-btn" style="background:#303541;border:1px solid rgba(66,71,84,.2);color:#dee2f2" onclick="showAppToast('邀请好友','该功能即将开放，敬请期待！')">
+        <div style="font-size:28px">👥</div>
+        <div style="margin-top:auto"><span style="display:block;font-weight:700;font-size:14px">邀请好友</span><span style="font-size:10px;color:#8c909f">功能即将开放</span></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- 商家分类列表 -->
+  <div style="padding:20px 16px 0">
+    <div style="background:#171b27;border-radius:16px;padding:4px 8px 16px">
+      <div class="tab-switch" style="margin:8px 8px 12px">
+        <button class="tab-btn active" id="tabVerified" onclick="switchHomeTab('verified')">认证商家</button>
+        <button class="tab-btn" id="tabAll" onclick="switchHomeTab('all')">全部</button>
+      </div>
+      <div id="merchantListHome" class="space-y-1">
+        <!-- JS动态渲染 -->
+      </div>
+      <div style="padding:8px 12px 0;text-align:center;display:none" id="loadMoreBtn">
+        <button style="background:none;border:1px solid rgba(66,71,84,.3);color:#8c909f;padding:8px 24px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600" onclick="loadMoreMerchants()">查看更多 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面2：商家详情                                               -->
+<!-- ============================================================ -->
+<div id="page-detail" class="page">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-3">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="switchPage('home')"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" onclick="switchPage('merchant')">
+        <span class="font-bold text-base text-txt" id="detailName">选择商家</span>
+        <div class="verify-badge" id="detailVerify" style="display:none;padding:1px 6px;font-size:10px"><svg width="10" height="10" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="toggleFavorite()"><polygon id="favIcon" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="shareMerchant()"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+    </div>
+  </div>
+
+  <!-- 核心数据区 -->
+  <div style="padding:12px 16px;background:#171b27;border-bottom:1px solid rgba(66,71,84,.1)">
+    <div class="flex justify-between items-start">
+      <div>
+        <div class="text-txt2 text-xs font-medium mb-1" id="detailLabel">口碑指数</div>
+        <div class="flex items-baseline gap-2">
+          <span class="font-extrabold text-3xl tracking-tighter text-txt" id="detailPrice">--</span>
+          <span class="text-up font-bold text-base flex items-center px-2 py-0.5 rounded-full" id="detailChange" style="background:rgba(2,192,118,.1)">--</span>
+          <span class="text-txt3 text-xs font-mono ml-auto" id="detailClock">--:--:--</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-4 mt-3 pt-3" style="border-top:1px solid rgba(66,71,84,.2)">
+      <div><p class="text-txt2" style="font-size:10px">24h 最高</p><p class="font-bold text-sm text-txt" id="detailHigh">--</p></div>
+      <div><p class="text-txt2" style="font-size:10px">24h 最低</p><p class="font-bold text-sm text-txt" id="detailLow">--</p></div>
+      <div><p class="text-txt2" style="font-size:10px">互动量</p><p class="font-bold text-sm text-txt" id="detailVolume">--</p></div>
+    </div>
+  </div>
+
+  <!-- 标签导航 -->
+  <div class="flex overflow-x-auto hide-scroll gap-2" style="padding:12px 16px 8px" id="detailTabs">
+    <button class="tab-btn active" onclick="switchDetailTab('kline')">口碑走势</button>
+    <button class="tab-btn" onclick="switchDetailTab('reviews')">用户评价</button>
+    <button class="tab-btn" onclick="switchDetailTab('benefits')">商家权益 <span style="background:#02C076;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700">HOT</span></button>
+  </div>
+
+  <!-- 口碑走势 Tab内容 -->
+  <div id="detailTabKline">
+    <!-- 周期切换 -->
+    <div class="flex gap-1" style="padding:0 16px 8px">
+      <button class="period-btn" onclick="switchPeriod('sec',this)">秒级</button>
+      <button class="period-btn active" onclick="switchPeriod('1min',this)">1分</button>
+      <button class="period-btn" onclick="switchPeriod('1h',this)">1H</button>
+      <button class="period-btn" onclick="switchPeriod('daily',this)">1天</button>
+      <button class="period-btn" onclick="switchPeriod('weekly',this)">7天</button>
+    </div>
+    <!-- K线图 -->
+    <div style="padding:0 16px">
+      <div id="klineChart" style="width:100%;height:260px;background:#171b27;border-radius:12px;border:1px solid rgba(66,71,84,.1)"></div>
+    </div>
+  </div>
+
+  <!-- 用户评价 Tab内容 -->
+  <div id="detailTabReviews" style="display:none;padding:0 16px">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-txt2 text-xs font-semibold uppercase tracking-wider">用户评价</span>
+        <span class="text-txt2 text-xs" id="reviewCount">0 条</span>
+      </div>
+      <div id="reviewList">
+        <div class="text-center text-txt2 py-8">暂无评价，成为第一个评价者吧！</div>
+      </div>
+      <div style="margin-top:8px">
+        <button style="width:100%;background:#171b27;border:1px solid rgba(66,71,84,.3);color:#adc6ff;padding:10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer" onclick="openReviewModal()">✍️ 写评价</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家权益 Tab内容 -->
+  <div id="detailTabBenefits" style="display:none;padding:0 16px">
+    <div style="background:linear-gradient(135deg,#1a1f30,#1f2438);border-radius:14px;padding:18px;border:1px solid rgba(240,185,11,.12)">
+      <div class="flex justify-between items-center mb-2">
+        <div>
+          <div style="font-size:15px;font-weight:800">🎰 商家权益奖池</div>
+          <div class="text-txt2" style="font-size:11px;margin-top:2px">商家设置 · 消耗金豆抽取超值权益</div>
+        </div>
+        <span id="prizeTierCount" style="background:rgba(240,185,11,.1);color:#F0B90B;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid rgba(240,185,11,.2)">5个等级</span>
+      </div>
+      <div id="prizeTierContainer" class="flex gap-2 mt-3">
+        <div class="text-center text-txt2 py-4 w-full">加载中...</div>
+      </div>
+      <div class="text-txt3" style="font-size:10px;margin-top:12px;line-height:1.6">💡 奖池由商家自主设置，不同等级对应不同折扣力度。中奖后兑换券自动存入「我的兑换券」，到店出示即可核销。</div>
+    </div>
+  </div>
+
+  <!-- 竞猜面板 + 盘口 -->
+  <div class="md:flex md:gap-4" style="padding:12px 16px 0">
+    <div class="md:flex-1 mb-4 md:mb-0">
+      <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+        <div class="text-txt2 text-xs font-semibold mb-3 uppercase tracking-wider">参与竞猜</div>
+        <div class="mb-3">
+          <label class="text-txt2 text-xs mb-2 block">倍数倍数</label>
+          <div class="flex gap-2" id="leverageBtns">
+            <button class="lev-btn" onclick="setLeverage(1,this)">1x</button>
+            <button class="lev-btn" onclick="setLeverage(5,this)">5x</button>
+            <button class="lev-btn active" onclick="setLeverage(10,this)">10x</button>
+            <button class="lev-btn" onclick="setLeverage(20,this)">20x</button>
+            <button class="lev-btn" onclick="setLeverage(50,this)">50x</button>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="text-txt2 text-xs mb-2 block">参与金豆（本金）</label>
+          <div style="position:relative">
+            <input type="number" class="inp" id="tradeMargin" placeholder="输入参与金豆" value="100" style="padding-right:50px" oninput="updateTradePreview()">
+            <span class="text-txt2 text-xs" style="position:absolute;right:12px;top:50%;transform:translateY(-50%)">金豆</span>
+          </div>
+          <div class="flex gap-2 mt-2">
+            <button class="pct-btn" onclick="setMarginPct(25)">25%</button>
+            <button class="pct-btn" onclick="setMarginPct(50)">50%</button>
+            <button class="pct-btn" onclick="setMarginPct(75)">75%</button>
+            <button class="pct-btn" onclick="setMarginPct(100)">100%</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div style="background:#0e131e;border-radius:8px;padding:10px 12px"><div class="text-txt2" style="font-size:10px">名义金额</div><div class="font-bold text-sm text-txt" id="tradeNominal">1,000</div></div>
+          <div style="background:#0e131e;border-radius:8px;padding:10px 12px"><div class="text-txt2" style="font-size:10px">预估自动结算价</div><div class="font-bold text-sm text-dn" id="tradeLiquidation">--</div></div>
+        </div>
+        <div class="flex justify-between items-center mb-1 text-xs"><span class="text-txt2">平台服务费</span><span class="text-txt3" id="tradeFee">1.0 金豆</span></div>
+      </div>
+    </div>
+    <div class="md:w-64">
+      <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+        <div class="text-txt2 text-xs font-semibold mb-3 uppercase tracking-wider">盘口深度</div>
+        <div id="orderBookAsks"></div>
+        <div class="text-center py-2 my-1" style="border-top:1px solid rgba(66,71,84,.15);border-bottom:1px solid rgba(66,71,84,.15)">
+          <span class="text-up font-extrabold text-lg" id="obPrice">--</span>
+          <span class="text-up text-xs ml-1" id="obChange">--</span>
+        </div>
+        <div id="orderBookBids"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 参与记录列表 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span class="text-txt2 text-xs font-semibold uppercase tracking-wider">当前参与记录</span><span class="text-txt2 text-xs" id="posCount">0 笔</span></div>
+      <div id="positionList">
+        <div class="text-center text-txt2 py-4">暂无参与记录</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史竞猜 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span class="text-txt2 text-xs font-semibold uppercase tracking-wider">竞猜记录</span><button style="background:none;border:none;color:#4d8eff;font-size:12px;font-weight:600;cursor:pointer" id="toggleHistory" onclick="toggleHistoryExpand()">展开全部 ▼</button></div>
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">累计盈亏</div><div class="text-up font-bold text-sm" id="totalPnl">+0</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">胜率</div><div class="text-txt font-bold text-sm" id="winRate">0%</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:10px;text-align:center"><div class="text-txt2" style="font-size:10px">竞猜次数</div><div class="text-txt font-bold text-sm" id="tradeCount">0</div></div>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <div style="height:90px"></div>
+
+  <!-- 底部我看好/不看好 -->
+  <div class="bottom-action" id="detailBottom" style="display:none">
+    <div class="flex gap-3">
+      <button class="trade-btn long" onclick="openPosition('long')">我看好</button>
+      <button class="trade-btn short" onclick="openPosition('short')">不看好</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面2.5：商家信息页                                           -->
+<!-- ============================================================ -->
+<div id="page-merchant" class="page">
+
+  <div class="top-bar">
+    <div class="flex items-center gap-3">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="switchPage('detail')"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <span class="font-bold text-base text-txt" id="merchantPageName">商家信息</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="toggleFavorite()"><polygon id="favIcon2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c909f" stroke-width="2" class="cursor-pointer" onclick="shareMerchant()"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+    </div>
+  </div>
+
+  <!-- 商家头图 -->
+  <div style="width:100%;height:200px;background:linear-gradient(135deg,#1a1f30 0%,#252a3a 50%,#1a1f30 100%);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
+    <div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#0e131e)"></div>
+    <div style="position:absolute;bottom:12px;left:16px;z-index:1">
+      <div class="flex items-center gap-2">
+        <div id="merchantAvatar" style="width:48px;height:48px;background:linear-gradient(135deg,#F0B90B,#FFD700);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid rgba(240,185,11,.3)">🏪</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg text-txt" id="merchantTitle">商家名称</span>
+            <div class="verify-badge" id="merchantVerify" style="display:none;padding:1px 6px;font-size:9px"><svg width="9" height="9" viewBox="0 0 24 24" fill="#4d8eff"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>认证</div>
+          </div>
+          <div class="text-txt2" style="font-size:11px" id="merchantLocation">--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家简介 -->
+  <div style="padding:16px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="text-txt2 text-xs font-semibold uppercase tracking-wider mb-2">商家简介</div>
+      <div style="font-size:13px;line-height:1.7;color:#b9c8de" id="merchantBio">暂无简介</div>
+      <div class="flex items-center gap-3 mt-3 pt-3" style="border-top:1px solid rgba(66,71,84,.1)">
+        <div class="flex items-center gap-1 text-txt2" style="font-size:11px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="merchantAddr">--</span>
+        </div>
+        <div class="flex items-center gap-1 text-txt2" style="font-size:11px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72"/></svg>
+          <span id="merchantPhone">--</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家图片 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="text-txt2 text-xs font-semibold uppercase tracking-wider mb-3">商家图片</div>
+      <div class="grid grid-cols-3 gap-2" id="merchantImages">
+        <div style="aspect-ratio:1;background:linear-gradient(135deg,#252a36,#1b202b);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;border:1px solid rgba(66,71,84,.1)">🏪</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商家权益奖池（在商家信息页也放一份） -->
+  <div style="padding:12px 16px 0" id="merchantPrizePool">
+    <!-- 由JS复用奖池组件 -->
+  </div>
+
+  <!-- 用户评价列表 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-txt2 text-xs font-semibold uppercase tracking-wider">用户评价</span>
+        <span class="text-txt2 text-xs" id="merchantReviewCount">0 条</span>
+      </div>
+      <div id="merchantReviewList">
+        <div class="text-center text-txt2 py-4">暂无评价</div>
+      </div>
+      <div style="margin-top:8px">
+        <button style="width:100%;background:#171b27;border:1px solid rgba(66,71,84,.3);color:#adc6ff;padding:10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer" onclick="openReviewModal()">✍️ 写评价</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面3：奖励中心                                               -->
+<!-- ============================================================ -->
+<div id="page-reward" class="page">
+
+  <div class="top-bar">
+    <div><div style="font-size:18px;font-weight:800">奖励中心</div><div class="text-txt2" style="font-size:12px;margin-top:2px">每日签到领金豆，兑换超值权益</div></div>
+    <div style="background:#171b27;border-radius:20px;padding:6px 14px;display:flex;align-items:center;gap:6px;border:1px solid rgba(240,185,11,.15)">
+      <span style="color:#F0B90B;font-size:16px">💰</span><span style="font-size:14px;font-weight:700" id="rewardChips">0</span><span class="text-txt2" style="font-size:11px">金豆</span>
+    </div>
+  </div>
+
+  <!-- 签到 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:linear-gradient(135deg,#1a1f30,#1f2438);border-radius:14px;padding:18px;border:1px solid rgba(240,185,11,.1)">
+      <div class="flex justify-between items-center mb-3">
+        <div><div style="font-size:14px;font-weight:700">📅 每日签到</div><div class="text-txt2" style="font-size:11px;margin-top:2px">已连续签到 <span style="color:#F0B90B;font-weight:700" id="checkinDays">0</span> 天</div></div>
+        <button id="checkinBtn" style="background:linear-gradient(135deg,#F0B90B,#FFD700);color:#0e131e;font-weight:800;font-size:13px;padding:8px 24px;border-radius:20px;border:none;cursor:pointer" onclick="doCheckin()">签到 +100</button>
+      </div>
+      <div class="flex justify-between" id="checkinDots">
+        <!-- JS动态渲染签到天数点 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 任务中心 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎯 任务中心</span><span class="text-txt2" style="font-size:11px" id="taskProgress">今日 0/5 已完成</span></div>
+      <div id="taskList">
+        <!-- JS动态渲染任务 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 成就系统 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎖️ 成就徽章</span><span class="text-txt2" style="font-size:11px" id="achieveProgress">已解锁 0/12</span></div>
+      <div class="grid grid-cols-4 gap-3" id="achieveGrid">
+        <!-- JS动态渲染成就 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 兑换券 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🎫 我的兑换券</span><span class="text-txt2" style="font-size:11px" id="couponCount">0 张可用</span></div>
+      <div id="couponList">
+        <div class="text-center text-txt2 py-4">暂无兑换券</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 排行榜 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-3"><span style="font-size:14px;font-weight:700">🏆 排行榜</span><span style="color:#4d8eff;font-size:12px;font-weight:600;cursor:pointer" onclick="showAppToast('完整排行','功能开发中')">查看全部 →</span></div>
+      <div id="rankingList">
+        <!-- JS动态渲染排行 -->
+      </div>
+      <div style="background:#0e131e;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:8px" id="myRanking">
+        <div class="flex items-center gap-2"><span class="text-txt2" style="font-size:12px;font-weight:700">#--</span><span style="font-size:12px">我</span></div>
+        <span class="text-up" style="font-size:12px;font-weight:700">+0</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 页面4：个人中心                                               -->
+<!-- ============================================================ -->
+<div id="page-profile" class="page">
+
+  <div style="padding:24px 16px 16px;background:linear-gradient(180deg,#1a1f30 0%,#0e131e 100%)">
+    <div class="flex items-center gap-4 mb-4">
+      <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#4d8eff,#a050ff);display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;border:2px solid rgba(77,142,255,.3)" id="profileAvatar">😎</div>
+      <div style="flex:1"><div style="font-size:18px;font-weight:800" id="profileName">--</div><div class="text-txt2" style="font-size:12px;margin-top:2px" id="profileBio">--</div></div>
+      <button style="background:#171b27;border:1px solid rgba(66,71,84,.2);border-radius:8px;padding:6px 12px;font-size:11px;color:#8c909f;cursor:pointer" onclick="showAppToast('编辑资料','该功能正在开发中，敬请期待！')">编辑</button>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">金豆余额</div><div style="font-size:18px;font-weight:800;color:#F0B90B" id="profileChips">0</div></div>
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">兑换券</div><div style="font-size:18px;font-weight:800" id="profileCoupons">0</div></div>
+      <div style="background:#171b27;border-radius:10px;padding:14px 10px;text-align:center;border:1px solid rgba(66,71,84,.1)"><div class="text-txt2" style="font-size:10px;margin-bottom:4px">竞猜盈亏</div><div class="text-up" style="font-size:18px;font-weight:800" id="profilePnl">+0</div></div>
+    </div>
+  </div>
+
+  <!-- 等级 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="flex justify-between items-center mb-2">
+        <div class="flex items-center gap-2"><span id="levelBadge" style="background:linear-gradient(135deg,#F0B90B,#FFD700);color:#0e131e;font-size:11px;font-weight:800;padding:2px 8px;border-radius:4px">Lv.1</span><span style="font-size:13px;font-weight:600" id="levelName">新手玩家</span></div>
+        <span class="text-txt2" style="font-size:11px" id="xpProgress">0 / 100 XP</span>
+      </div>
+      <div class="level-bar"><div class="level-fill" id="xpBar" style="width:0%"></div></div>
+      <div class="text-txt3" style="font-size:10px;margin-top:6px" id="xpHint">再获得 100 经验升至 Lv.2 · 竞猜每次+10XP · 评价每次+5XP</div>
+    </div>
+  </div>
+
+  <!-- 竞猜统计 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:16px;border:1px solid rgba(66,71,84,.1)">
+      <div style="font-size:14px;font-weight:700;margin-bottom:12px">📊 竞猜统计</div>
+      <div class="grid grid-cols-2 gap-3">
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">总竞猜次数</div><div style="font-size:20px;font-weight:800;margin-top:4px" id="statTotalTrades">0</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">胜率</div><div style="font-size:20px;font-weight:800;margin-top:4px" id="statWinRate">0%</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">最大单笔盈利</div><div class="text-up" style="font-size:20px;font-weight:800;margin-top:4px" id="statMaxWin">+0</div></div>
+        <div style="background:#0e131e;border-radius:8px;padding:12px"><div class="text-txt2" style="font-size:10px">最大单笔扣除金豆</div><div class="text-dn" style="font-size:20px;font-weight:800;margin-top:4px" id="statMaxLoss">-0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能入口 -->
+  <div style="padding:12px 16px 0">
+    <div style="background:#171b27;border-radius:12px;padding:4px 16px;border:1px solid rgba(66,71,84,.1)">
+      <div class="menu-row" onclick="switchPage('detail');setTimeout(function(){document.getElementById('historyList')&&document.getElementById('historyList').scrollIntoView({behavior:'smooth'})},300)"><div class="flex items-center gap-3"><span style="font-size:18px">📋</span><span style="font-size:14px">我的订单</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showAppToast('我的评价','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">⭐</span><span style="font-size:14px">我的评价</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showAppToast('我的收藏','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">❤️</span><span style="font-size:14px">我的收藏</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+      <div class="menu-row" onclick="showAppToast('邀请好友','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">👥</span><span style="font-size:14px">邀请好友</span></div><div class="flex items-center gap-2"><span class="chip-badge">+500</span><span class="text-txt3" style="font-size:14px">›</span></div></div>
+      <div class="menu-row" onclick="showAppToast('设置','功能开发中')"><div class="flex items-center gap-3"><span style="font-size:18px">⚙️</span><span style="font-size:14px">设置</span></div><span class="text-txt3" style="font-size:14px">›</span></div>
+    </div>
+  </div>
+
+  <div style="height:80px"></div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 底部导航（全局）                                              -->
+<!-- ============================================================ -->
+<div class="bottom-nav" id="globalNav">
+  <div class="nav-item active" data-page="home" onclick="switchPage('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>市场</span>
+  </div>
+  <div class="nav-item" data-page="detail" onclick="switchPage('detail')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>详情</span>
+  </div>
+  <div class="nav-item" data-page="reward" onclick="switchPage('reward')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+    <span>奖励</span>
+  </div>
+  <div class="nav-item" data-page="profile" onclick="switchPage('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span>我的</span>
+  </div>
+</div>
+
+
+<!-- Toast弹窗 -->
+<div class="toast-overlay" id="toastOverlay" onclick="hideAppToast()"></div>
+<div class="toast-box" id="toastBox">
+  <div id="toastTitle" style="font-size:16px;font-weight:700;margin-bottom:6px"></div>
+  <div id="toastMsg" class="text-txt2" style="font-size:13px;margin-bottom:16px"></div>
+  <button style="background:linear-gradient(135deg,#4d8eff,#6ba3ff);color:#fff;font-weight:700;font-size:13px;padding:8px 32px;border-radius:20px;border:none;cursor:pointer" onclick="hideAppToast()">好的</button>
+</div>
+
+<!-- 旧版toast兼容 -->
+<div id="toast" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;font-size:14px;white-space:nowrap"></div>
+
+<!-- ========== 登录/注册模态框 ========== -->
+<div id="loginModal" class="modal-mask" style="display:none;">
+  <div class="modal-box" style="max-width:380px;">
+    <div id="loginForm">
+      <h3 class="font-bold text-lg c-gold mb-4 text-center">🎮 登录口碑竞猜</h3>
+      <div class="space-y-3">
+        <div><label class="text-sm text-txt2">手机号</label><input type="tel" class="inp mt-1" id="loginPhone" placeholder="输入手机号" maxlength="11"></div>
+        <div><label class="text-sm text-txt2">密码</label><input type="password" class="inp mt-1" id="loginPassword" placeholder="输入密码"></div>
+        <div style="display:none"><input type="hidden" id="inviteCode" value=""></div>
+        <button class="btn-gold w-full py-2 text-sm font-bold" style="background:linear-gradient(135deg,#4d8eff,#6ba3ff);color:#fff;border-radius:10px;padding:12px" onclick="doLogin()">登 录</button>
+        <div class="text-center text-xs text-txt2">
+          还没有账号？<span class="c-gold cursor-pointer hover:underline" onclick="showRegisterForm()">立即注册</span>
+        </div>
+      </div>
+    </div>
+    <div id="registerForm" style="display:none;">
+      <h3 class="font-bold text-lg c-gold mb-4 text-center">📝 注册新账号</h3>
+      <div class="space-y-3">
+        <div><label class="text-sm text-txt2">手机号</label><input type="tel" class="inp mt-1" id="regPhone" placeholder="输入手机号" maxlength="11"></div>
+        <div><label class="text-sm text-txt2">昵称</label><input type="text" class="inp mt-1" id="regNickname" placeholder="起个昵称"></div>
+        <div><label class="text-sm text-txt2">密码（至少6位）</label><input type="password" class="inp mt-1" id="regPassword" placeholder="设置密码"></div>
+        <div><label class="text-sm text-txt2">邀请码</label><input type="text" class="inp mt-1" id="regInviteCode" placeholder="输入邀请码" maxlength="6" style="text-transform:uppercase"></div>
+        <div style="display:flex;align-items:flex-start;gap:6px;margin:8px 0;font-size:12px;color:var(--txt2,#8c909f)">
+          <input type="checkbox" id="agreeCheckbox" style="margin-top:3px;width:14px;height:14px;flex-shrink:0">
+          <span>我已阅读并同意 <a href="/player/agreement.html" target="_blank" style="color:#4d8eff">《用户协议》</a> 和 <a href="/player/privacy.html" target="_blank" style="color:#4d8eff">《隐私政策》</a></span>
+        </div>
+        <button class="w-full py-2 text-sm font-bold" style="background:linear-gradient(135deg,#4d8eff,#6ba3ff);color:#fff;border:none;border-radius:10px;padding:12px;cursor:pointer" onclick="doRegister()">注 册</button>
+        <div class="text-center text-xs text-txt2">
+          已有账号？<span class="c-gold cursor-pointer hover:underline" onclick="showLoginForm()">去登录</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 评价模态框 -->
+<div id="reviewModal" class="modal-mask" style="display:none;">
+  <div class="modal-box" style="max-width:400px;">
+    <h3 class="font-bold text-lg c-gold mb-4 text-center">✍️ 写评价</h3>
+    <div class="space-y-3">
+      <div class="flex justify-center gap-2" id="ratingStars">
+        <span style="font-size:28px;cursor:pointer" onclick="setRating(1)">⭐</span>
+        <span style="font-size:28px;cursor:pointer" onclick="setRating(2)">⭐</span>
+        <span style="font-size:28px;cursor:pointer" onclick="setRating(3)">⭐</span>
+        <span style="font-size:28px;cursor:pointer" onclick="setRating(4)">⭐</span>
+        <span style="font-size:28px;cursor:pointer" onclick="setRating(5)">⭐</span>
+      </div>
+      <textarea class="inp" rows="3" placeholder="分享你的体验..." id="reviewText" style="resize:none"></textarea>
+      <button style="background:linear-gradient(135deg,#4d8eff,#6ba3ff);color:#fff;border:none;border-radius:10px;padding:12px;width:100%;font-weight:700;cursor:pointer" onclick="submitReview()">提交评价</button>
+      <button style="background:none;border:1px solid rgba(66,71,84,.3);color:#8c909f;border-radius:8px;padding:8px;width:100%;cursor:pointer" onclick="closeReviewModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script src="api.js"></script>
+<script src="player-app.js"></script>
+</body>
+</html>

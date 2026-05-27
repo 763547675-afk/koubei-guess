@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>商家端 - 商家口碑K线</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="shared.js"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: { 'bg':'#121722','card':'#1E293B','bdr':'#334155','txt':'#E5E7EB','txt2':'#94A3B8','gold':'#F59E0B','up':'#02C076','dn':'#F6465D' } } }
+        }
+    </script>
+    <style>
+        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+        body{background:#121722;color:#E5E7EB;font-family:'PingFang SC','Microsoft YaHei',sans-serif;margin:0}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#1E293B}::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+        .c-up{color:#02C076}.c-dn{color:#F6465D}.c-gold{color:#F59E0B}
+        .btn-gold{background:#F59E0B;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s;padding:6px 12px}.btn-gold:hover{opacity:.9}
+        .btn-ghost{background:#334155;color:#E5E7EB;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s;padding:6px 12px}.btn-ghost:hover{opacity:.85}
+        .btn-dn{background:#F6465D;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:opacity .2s}.btn-dn:hover{opacity:.9}
+        .inp{background:#334155;border:1px solid #334155;border-radius:4px;padding:8px;color:#E5E7EB;font-size:13px;width:100%;outline:none;transition:border-color .2s}.inp:focus{border-color:#F59E0B}
+        .card{background:#1E293B;border:1px solid #334155;border-radius:8px;padding:16px}
+        .tag{display:inline-block;background:#334155;color:#94A3B8;padding:1px 6px;border-radius:3px;font-size:10px}
+        .exp-bar{width:100%;height:6px;background:#334155;border-radius:3px;overflow:hidden}.exp-fill{height:100%;background:#F59E0B;border-radius:3px;transition:width .5s ease}
+        #toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;font-size:14px;white-space:nowrap}
+        #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+        select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394A3B8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+        .mobile-nav-btn{flex:1;padding:6px 0;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:none;background:none;transition:color .2s;min-height:48px;justify-content:center}
+        @media(min-width:768px){.mobile-only{display:none!important}}
+        @media(max-width:767px){.pc-only{display:none!important}}
+    </style>
+</head>
+<body>
+<div id="app" class="min-h-screen flex flex-col">
+    <nav class="bg-card border-b border-bdr px-3 py-2 flex items-center justify-between flex-shrink-0" style="z-index:50;">
+        <h1 class="text-sm font-bold c-gold whitespace-nowrap">💼 商家端</h1>
+        <div class="text-txt2 text-xs flex items-center gap-1">
+            <span id="navUserName"></span><span>|</span><span>筹码: <span id="navChips" class="font-bold c-gold">0.00</span></span>
+        </div>
+    </nav>
+
+    <div class="flex-1 overflow-auto pc-only" id="mainContent">
+        <div class="container mx-auto p-3 grid grid-cols-1 lg:grid-cols-2 gap-3" style="max-width:1000px;">
+            <div class="card"><h3 class="font-bold text-sm mb-3">选择我的商家</h3><select class="inp mb-3" id="bizSelect" onchange="loadBizData(this.value)"><option value="">请选择商家</option></select><div id="bizInfo" style="display:none;"><div class="text-sm space-y-2 mb-3"><div class="flex justify-between"><span class="text-txt2">商家等级</span><span id="bizLevel" class="c-gold font-bold"></span></div><div class="flex justify-between"><span class="text-txt2">当前经验</span><span id="bizExp"></span></div><div class="flex justify-between"><span class="text-txt2">升级所需</span><span id="bizNeedExp"></span></div><div class="exp-bar"><div id="bizExpBar" class="exp-fill" style="width:0%"></div></div></div><div class="border-t border-bdr pt-3 mt-3"><h4 class="text-sm font-bold mb-2">商家信息编辑</h4><div class="mb-2"><label class="text-xs text-txt2">商家名称</label><input type="text" class="inp mt-1" id="editBizName"></div><div class="mb-2"><label class="text-xs text-txt2">店铺位置</label><input type="text" class="inp mt-1" id="editBizLocation"></div><div class="mb-2"><label class="text-xs text-txt2">店铺头像</label><input type="file" class="w-full text-xs text-txt2 mt-1" id="editBizAvatar" accept="image/*"></div><button class="btn-gold w-full py-1.5 text-sm" onclick="saveBizInfo()">保存信息</button></div></div></div>
+            <div class="card"><h3 class="font-bold text-sm mb-3">奖池配置</h3><div id="prizePanel" style="display:none;"><div class="mb-3"><h4 class="text-xs font-bold mb-1">1级福利池</h4><div class="mb-2"><label class="text-xs text-txt2">消耗筹码</label><input type="number" class="inp mt-1" id="l1Cost"></div><div class="mb-2"><label class="text-xs text-txt2">奖品（逗号分隔）</label><input type="text" class="inp mt-1" id="l1Prizes"></div></div><div class="mb-3"><h4 class="text-xs font-bold mb-1">2级福利池</h4><div class="mb-2"><label class="text-xs text-txt2">消耗筹码</label><input type="number" class="inp mt-1" id="l2Cost"></div><div class="mb-2"><label class="text-xs text-txt2">奖品（逗号分隔）</label><input type="text" class="inp mt-1" id="l2Prizes"></div></div><button class="btn-gold w-full py-1.5 text-sm" onclick="savePrizeConfig()">保存奖池配置</button></div></div>
+            <div class="card"><h3 class="font-bold text-sm mb-3">兑换券核销</h3><div class="mb-2"><label class="text-xs text-txt2">输入核销码</label><input type="text" class="inp mt-1" id="verifyInput" placeholder="输入用户的兑换码"></div><button class="btn-dn w-full py-1.5 text-sm" onclick="verifyCoupon()">核销</button></div>
+            <div class="card"><h3 class="font-bold text-sm mb-3">核销记录</h3><div id="verifyHistory" class="text-xs space-y-1 max-h-48 overflow-y-auto"><div class="text-txt2 text-center">暂无核销记录</div></div></div>
+        </div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 bg-card border-t border-bdr z-50 mobile-only flex" style="height:54px;">
+        <button onclick="switchMobile('biz')" class="mobile-nav-btn" data-tab="biz" style="color:#F59E0B;"><div class="text-lg">💼</div><div style="font-size:10px;">商家管理</div></button>
+        <button onclick="switchMobile('verify')" class="mobile-nav-btn" data-tab="verify"><div class="text-lg">🎫</div><div style="font-size:10px;">核销</div></button>
+    </div>
+
+    <div id="mobileBiz" class="mobile-page p-3" style="display:none;position:fixed;top:44px;left:0;right:0;bottom:54px;overflow-y:auto;background:#121722;z-index:10;">
+        <h2 class="text-base font-bold mb-3">商家管理</h2>
+        <select class="inp mb-3" id="mBizSelect" onchange="window._loadMBizData(this.value)"><option value="">请选择商家</option></select>
+        <div id="mBizInfo"></div>
+    </div>
+    <div id="mobileVerify" class="mobile-page p-3" style="display:none;position:fixed;top:44px;left:0;right:0;bottom:54px;overflow-y:auto;background:#121722;z-index:10;">
+        <h2 class="text-base font-bold mb-3">兑换券核销</h2>
+        <div class="card mb-3"><div class="mb-2"><label class="text-xs text-txt2">输入核销码</label><input type="text" class="inp mt-1" id="mVerifyInput" placeholder="输入用户的兑换码"></div><button class="btn-dn w-full py-1.5 text-sm" onclick="verifyCoupon()">核销</button></div>
+        <div class="card"><h3 class="font-bold text-sm mb-2">核销记录</h3><div id="mVerifyHistory" class="text-xs space-y-1 max-h-96 overflow-y-auto"><div class="text-txt2 text-center">暂无核销记录</div></div></div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+    var currentMobileTab='biz';
+
+    function refreshUserInfo(){
+        KL.resetDailyAd();var u=KL.getCurUser();if(!u)return;var sys=KL.getSystem();
+        var el;el=document.getElementById('navUserName');if(el)el.textContent=u.nickname;
+        el=document.getElementById('navChips');if(el)el.textContent=u.chips.toFixed(2);
+    }
+
+    function loadBizTab(){
+        var ms=KL.getMerchants(),sel=document.getElementById('bizSelect');if(!sel)return;
+        sel.innerHTML='<option value="">请选择商家</option>';ms.forEach(function(m){sel.innerHTML+='<option value="'+m.id+'">'+m.name+'</option>';});
+        loadVerifyHistoryUI();
+    }
+
+    window.loadBizData=function(id){
+        var infoEl=document.getElementById('bizInfo'),prizeEl=document.getElementById('prizePanel');
+        if(!id){infoEl.style.display='none';prizeEl.style.display='none';return}
+        var m=KL.getMerchants().find(function(x){return x.id==parseInt(id)});if(!m)return;
+        infoEl.style.display='';prizeEl.style.display='';
+        document.getElementById('bizLevel').textContent='Lv.'+m.level;
+        document.getElementById('bizExp').textContent=m.exp+' 经验';
+        var need=m.level*100;document.getElementById('bizNeedExp').textContent=need+' 经验';
+        document.getElementById('bizExpBar').style.width=(m.exp/need*100)+'%';
+        document.getElementById('editBizName').value=m.name;
+        document.getElementById('editBizLocation').value=m.location||'';
+        document.getElementById('l1Cost').value=m.prizeConfig.level1.cost;
+        document.getElementById('l1Prizes').value=m.prizeConfig.level1.prizes.join(',');
+        document.getElementById('l2Cost').value=m.prizeConfig.level2.cost;
+        document.getElementById('l2Prizes').value=m.prizeConfig.level2.prizes.join(',');
+    };
+
+    window.saveBizInfo=function(){
+        var id=parseInt(document.getElementById('bizSelect').value);if(!id)return;
+        var name=document.getElementById('editBizName').value.trim(),loc=document.getElementById('editBizLocation').value.trim();
+        var avatarInput=document.getElementById('editBizAvatar');
+        if(avatarInput.files&&avatarInput.files[0]){
+            var reader=new FileReader();reader.onload=function(e){KL.updateMerchant(id,function(m){m.name=name;m.location=loc;m.avatar=e.target.result;});KL.toast('商家信息保存成功！');};reader.readAsDataURL(avatarInput.files[0]);
+        }else{KL.updateMerchant(id,function(m){m.name=name;m.location=loc;});KL.toast('商家信息保存成功！');}
+    };
+
+    window.savePrizeConfig=function(){
+        var id=parseInt(document.getElementById('bizSelect').value);if(!id)return;
+        KL.updateMerchant(id,function(m){m.prizeConfig={level1:{cost:parseInt(document.getElementById('l1Cost').value)||1000,prizes:document.getElementById('l1Prizes').value.split(',').map(function(s){return s.trim()}).filter(Boolean)},level2:{cost:parseInt(document.getElementById('l2Cost').value)||5000,prizes:document.getElementById('l2Prizes').value.split(',').map(function(s){return s.trim()}).filter(Boolean)}};});
+        KL.toast('奖池配置保存成功！');
+    };
+
+    window.verifyCoupon=function(){
+        var codeEl=document.getElementById('verifyInput')||document.getElementById('mVerifyInput');if(!codeEl)return;
+        var code=codeEl.value.trim();if(!code){KL.toast('请输入核销码');return}
+        var coupons=KL.getCoupons(),c=coupons.find(function(x){return x.code==code&&!x.used});
+        if(!c){KL.toast('无效的核销码');return}
+        c.used=true;c.verifiedAt=new Date().toISOString();KL.saveCoupons(coupons);
+        var vh=KL.getVerifyHistory(),m=KL.getMerchants().find(function(x){return x.id==c.merchantId});
+        vh.push({id:Date.now(),merchantId:c.merchantId,merchantName:m?m.name:'未知',prize:c.prize,couponCode:code,verifiedAt:new Date().toISOString()});
+        KL.saveVerifyHistory(vh);codeEl.value='';loadVerifyHistoryUI();KL.toast('核销成功！');
+    };
+
+    function loadVerifyHistoryUI(){
+        var vh=KL.getVerifyHistory().sort(function(a,b){return new Date(b.verifiedAt)-new Date(a.verifiedAt)}).slice(0,40);
+        var el=document.getElementById('verifyHistory');if(!el)return;
+        if(!vh.length){el.innerHTML='<div class="text-txt2 text-center">暂无核销记录</div>';return}
+        var html='';vh.forEach(function(v){html+='<div class="p-2 border-b border-bdr"><div class="flex justify-between items-center mb-1"><span class="font-bold">'+v.merchantName+'</span><span class="tag" style="background:#F59E0B;color:#000;">'+v.prize+'</span></div><div class="text-txt2">核销码: '+v.couponCode+'</div><div class="text-txt2">'+new Date(v.verifiedAt).toLocaleString()+'</div></div>';});el.innerHTML=html;
+        var mEl=document.getElementById('mVerifyHistory');if(mEl)mEl.innerHTML=html||'<div class="text-txt2 text-center">暂无核销记录</div>';
+    }
+
+    window.switchMobile=function(tab){
+        currentMobileTab=tab;
+        document.querySelectorAll('.mobile-page').forEach(function(el){el.style.display='none'});
+        var pageId='mobile'+tab.charAt(0).toUpperCase()+tab.slice(1);var page=document.getElementById(pageId);if(page)page.style.display='block';
+        document.querySelectorAll('.mobile-nav-btn').forEach(function(btn){btn.style.color=btn.getAttribute('data-tab')===tab?'#F59E0B':'#94A3B8';});
+        if(tab==='biz')loadMobileBizSelect();
+        if(tab==='verify')loadVerifyHistoryUI();
+    };
+
+    function loadMobileBizSelect(){
+        var ms=KL.getMerchants(),sel=document.getElementById('mBizSelect');if(!sel)return;
+        sel.innerHTML='<option value="">请选择商家</option>';ms.forEach(function(m){sel.innerHTML+='<option value="'+m.id+'">'+m.name+'</option>';});
+    }
+
+    window._loadMBizData=function(id){
+        var infoEl=document.getElementById('mBizInfo');if(!id){infoEl.innerHTML='';return}
+        var m=KL.getMerchants().find(function(x){return x.id==parseInt(id)});if(!m){infoEl.innerHTML='';return}
+        var need=m.level*100;
+        var html='<div class="card mb-3"><div class="text-sm space-y-1 mb-2"><div class="flex justify-between"><span class="text-txt2">等级</span><span class="c-gold font-bold">Lv.'+m.level+'</span></div><div class="flex justify-between"><span class="text-txt2">经验</span><span>'+m.exp+'/'+need+'</span></div><div class="exp-bar"><div class="exp-fill" style="width:'+(m.exp/need*100)+'%"></div></div></div><div class="border-t border-bdr pt-2 mt-2"><div class="mb-2"><label class="text-xs text-txt2">商家名称</label><input type="text" class="inp mt-1" id="mEditBizName" value="'+m.name+'"></div><div class="mb-2"><label class="text-xs text-txt2">店铺位置</label><input type="text" class="inp mt-1" id="mEditBizLocation" value="'+(m.location||'')+'"></div><button class="btn-gold w-full py-1.5 text-sm" onclick="window._saveMBizInfo('+m.id+')">保存信息</button></div></div>';
+        html+='<div class="card mb-3"><h3 class="font-bold text-sm mb-2">奖池配置</h3><div class="mb-2"><label class="text-xs text-txt2">1级消耗筹码</label><input type="number" class="inp mt-1" id="mL1Cost" value="'+m.prizeConfig.level1.cost+'"></div><div class="mb-2"><label class="text-xs text-txt2">1级奖品</label><input type="text" class="inp mt-1" id="mL1Prizes" value="'+m.prizeConfig.level1.prizes.join(',')+'"></div><div class="mb-2"><label class="text-xs text-txt2">2级消耗筹码</label><input type="number" class="inp mt-1" id="mL2Cost" value="'+m.prizeConfig.level2.cost+'"></div><div class="mb-2"><label class="text-xs text-txt2">2级奖品</label><input type="text" class="inp mt-1" id="mL2Prizes" value="'+m.prizeConfig.level2.prizes.join(',')+'"></div><button class="btn-gold w-full py-1.5 text-sm" onclick="window._saveMPrizeConfig('+m.id+')">保存奖池</button></div>';
+        infoEl.innerHTML=html;
+    };
+
+    window._saveMBizInfo=function(id){var name=document.getElementById('mEditBizName').value.trim();var loc=document.getElementById('mEditBizLocation').value.trim();KL.updateMerchant(id,function(m){m.name=name;m.location=loc;});KL.toast('商家信息保存成功！');};
+    window._saveMPrizeConfig=function(id){KL.updateMerchant(id,function(m){m.prizeConfig={level1:{cost:parseInt(document.getElementById('mL1Cost').value)||1000,prizes:document.getElementById('mL1Prizes').value.split(',').map(function(s){return s.trim()}).filter(Boolean)},level2:{cost:parseInt(document.getElementById('mL2Cost').value)||5000,prizes:document.getElementById('mL2Prizes').value.split(',').map(function(s){return s.trim()}).filter(Boolean)}};});KL.toast('奖池配置保存成功！');};
+
+    function init(){
+        KL.initDB();KL.resetDailyAd();refreshUserInfo();loadBizTab();loadMobileBizSelect();loadVerifyHistoryUI();
+    }
+    init();
+})();
+</script>
+</body>
+</html>
